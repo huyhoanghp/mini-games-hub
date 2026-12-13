@@ -1,5 +1,0 @@
-npm notice run mini-games-hub@0.4.0 npx
-npm notice run vite preview --port 4188 --strictPort
-  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m4188[22m/mini-games-hub/[39m
-[2m  [32m➜[39m  [1mNetwork[22m[2m: use [22m[1m--host[22m[2m to expose[22m
-[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
