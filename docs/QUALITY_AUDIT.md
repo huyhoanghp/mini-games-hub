@@ -119,10 +119,10 @@ Modes engine data-driven: campaign 20 màn / timeAttack 60s / endless 3-miss
 
 | Phase | Nội dung | Tiêu chí nghiệm thu | Bằng chứng |
 |---|---|---|---|
-| **Q01 Visual redesign + vertical slice** | Art direction doc + asset pipeline + sân/bóng/rổ/lưới hoàn chỉnh + 1 cú ném có animation + FX/âm cho 1 cú thành công | Nhìn vào là KHÔNG còn cảm giác prototype; bóng có rãnh+shading+xoay; lưới biến dạng khi bóng xuyên; physics test 58/58 không đổi; 60 FPS local | docs/VISUAL_DIRECTION.md + ảnh trước/sau + FPS đo + lab PASS |
+| **Q01 Visual redesign + vertical slice** — **TESTED, deploy #6 v0.5.0** | Art direction doc + asset pipeline (9 assets tự thiết kế) + sân/bóng/rổ/lưới hoàn chỉnh + ném có animation + FX/âm cú thành công | Nhìn vào KHÔNG còn cảm giác prototype ✓ (ảnh after-q01); bóng vân pebble + seams xoay ✓; lưới verlet 8×5 biến dạng khi bóng xuyên ✓; physics test 58/58 KHÔNG ĐỔI ✓; FPS 60 local + live ✓ | docs/VISUAL_DIRECTION.md + docs/ASSETS.md + `audit-screenshots/after-q01*` (30 ảnh) + E2E P4-07 fps=60 + lab PASS |
 | **Q02 Game feel & input** | Hit-test bóng, drag-follow, computeLaunch v2 direction-aware, preview realtime + chỉ báo, hiệu chuẩn | Chạm ngoài bóng = không ném (E2E); hướng vuốt quyết định hướng rơi (lab sweep báo cáo); vuốt tương tự → kết quả tương tự (sai số có bound); preview khớp thực tế | Lab report ma trận góc/lực + E2E + ảnh |
 | **Q03 Gameplay completion** | Campaign 20 màn data-driven (1–3 sao, mở khóa, thưởng), Time Attack 60s + combo + kỷ lục, Endless 3-miss + tăng khó + thống kê, result screen, nối endGameSession → Wallet | 3 chế độ luật thật khác nhau (unit); E2E đủ 3 mode + result + xu vào Wallet thật; 20 màn config + test mở khóa | Unit + E2E report + ảnh result/level select |
-| **Q04 Audio, FX & cosmetics** | Audio engine 10+ SFX + BGM + volume/mute (dùng settings sẵn có), particle/trail/shake/level-complete, 8 skins + shop mua/trang bị + preview xoay | Mỗi sự kiện có âm+hình đồng bộ (bảng mapping test); mua bằng xu thật (Wallet trừ); trang bị đổi bóng trong game | E2E shop + audio event test + ảnh |
+| **Q04 Audio, FX & cosmetics** | Bổ sung BGM + 10+ SFX hoàn thiện + volume/mute UI (synth engine đã có từ Q01), particle/trail/shake/level-complete, 8 skins + shop mua/trang bị + preview xoay | Mỗi sự kiện có âm+hình đồng bộ (bảng mapping test); mua bằng xu thật (Wallet trừ); trang bị đổi bóng trong game | E2E shop + audio event test + ảnh |
 | **Q05 Final QA** | Regression toàn bộ, FPS theo 5 cấu hình, offline gameplay, memory check, visual regression | Không regression; FPS ≥ 55 profile mobile; offline chơi được end-to-end; không leak | Báo cáo đo + suite PASS + ảnh |
 | **Q06 Release** | Version bump, README/chat/docs đồng bộ, build, deploy, verify production | README = chat log = production (cùng version/commit); live E2E PASS; evidence pack | Deploy log + ảnh production sau |
 
@@ -140,5 +140,4 @@ Modes engine data-driven: campaign 20 màn / timeAttack 60s / endless 3-miss
 
 ## 10. TRẠNG THÁI
 
-**REVIEW REQUIRED — chờ ND duyệt kế hoạch Q01–Q06 (mục 8) và kiến trúc đề xuất (mục 7) trước khi triển khai.**
-Không sửa code gameplay/render cho đến khi có phê duyệt.
+**Cập nhật 2026-12-13:** Q00 ACCEPTED (ND duyệt LOG #010) → **Q01 đã triển khai, deploy #6 v0.5.0 (commit `67d05e6`) — TESTED, chờ ND nghiệm thu** (xem ảnh `audit-screenshots/after-q01-live/`, E2E live 37/37, FPS 60). KI-004 (bóng đè lưới) + KI-005 (tablet ép cột) đã FIX trong Q01. Tiếp theo: Q02 khi ND duyệt.

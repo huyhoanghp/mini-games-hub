@@ -27,6 +27,7 @@
 | P03.1 | Thông báo cập nhật phiên bản mới (phản hồi ND) | ACCEPTED (LOG #007) | Deploy #4 live; banner Cập nhật ngay hoạt động |
 | P04 | Basketball core (physics + hoop + Test Lab) | ACCEPTED như nền kỹ thuật; nâng cấp theo track Q (LOG #009) | Deploy #5 live; unit 58/58 + E2E 6/6 |
 | Q00 | Quality audit + kế hoạch Q01–Q06 | REVIEW REQUIRED (LOG #009 — chờ ND duyệt) | docs/QUALITY_AUDIT.md + 15 ảnh production |
+| Q01 | Visual redesign + vertical slice (arena render, net verlet, audio, pause, FPS) | TESTED — deploy #6 live v0.5.0 (LOG #010) | Unit 58/58 + E2E live 37/37 + 30 ảnh before/after |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -288,6 +289,26 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 **Sản phẩm Q00:** `docs/QUALITY_AUDIT.md` + `docs/audit-screenshots/*` (15 ảnh) + `scripts/pw-audit.cjs` (đọa chụp có thể chạy lại) + README đồng bộ.
 
 **Trạng thái: REVIEW REQUIRED — chờ ND duyệt kế hoạch Q01–Q06 + kiến trúc đề xuất (audit §7–§8). Không triển khai Q01 trước khi được duyệt.**
+
+### LOG #010 — 2026-12-13
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Duyệt — triển khai Q01
+
+**Nội dung ND:** "Duyệt" (phê duyệt Q00 + kế hoạch Q01–Q06; cho phép triển khai Q01 — visual redesign + vertical slice).
+
+**Xử lý của Agent — Q01 (hoàn thành, deploy #6):**
+
+1. **Asset pipeline** `scripts/generate-assets.mjs` (SVG authored + sharp, seed mulberry32): 9 assets tự thiết kế trong `public/game/` — arena-bg-portrait (720×1280), arena-bg-landscape (1280×820), hoop-back (bảng+giá đỡ, pole vẽ động), rim-front/back (2 lớp để bóng chèn giữa), ball-base (vân pebble), ball-seams (may bóng, xoay độc lập), shadow, particle-soft. License: `docs/ASSETS.md` (100% tự thiết kế, không bên thứ ba). Art direction: `docs/VISUAL_DIRECTION.md`.
+2. **Audio engine** `audio/sfx.ts` — WebAudio synth offline 100% (throw/bounce/rim/board/net/perfect/floor/click), noise buffer dùng chung, `ensureAudio()` ở pointerdown đầu (autoplay policy), gain = masterVolume × sfxVolume (settings, cache 5s).
+3. **GameplayScene rewrite**: preload bg theo hướng máy; lớp depth bg→hoop-back→shadow→ball(2 lớp, spin −9 rad/s khi bay)→rim-front→net verlet→particles→flash text; **net verlet 8×5** ghim ellipse vành, tương tác đẩy bóng, diamond strands; camera 3 mốc (idle zoom 1.15 quanh 0.62H → nắm 1.28 → bay 1.0 cả sân → về idle); rim shake ±3px + camera.shake; squash/stretch khi nảy sàn; trail ghost; confetti 18 hạt khi ghi điểm; flash "PERFECT! +3 / VÀO RỔ! +2 / MISS".
+4. **Sửa 3 lỗi audit bằng chứng thực (không phá physics)**: (a) `projection.ts` tách hệ số dọc ppmY=H/5.2 — bóng idle tách khỏi lưới, rổ lên 1/3 trên; unit 58/58 KHÔNG ĐỔI; (b) Scale.NONE + canvas = kích thước host — hết letterbox; có resize handler; (c) `.page:has(.gamepage)` max-width 1080px trên màn ≥900px — hết ép cột tablet ngang/desktop.
+5. **Platform**: `GameInstance.pause()/resume()` (types additive); GameplayPage HUD compact + nút ⏸ + overlay pause (Tiếp tục / Về sân bóng); i18n swish='PERFECT! +3' + keys pause/resume/exit; `__mgh.fps()` đo 60 frame thật.
+6. **Verification**: lint 0 error; **unit+lab 58/58** (physics bất biến đúng ràng buộc Q01); E2E **P04 8/8** (thêm P4-07 FPS ≥50 → đo 60, P4-08 pause, P4-09 0 console error) + **P03 14/14** + **P02 15/15** local; deploy #6 → **live 37/37 PASS**.
+7. **Bằng chứng S1–S3**: 15 ảnh after-Q01 local + 15 ảnh after-Q01-live trong `docs/audit-screenshots/`; FPS=60; audio synth (cần thiết bị thật kiểm cuối — KI-002).
+
+**Trạng thái: TESTED + REVIEW REQUIRED — chờ ND xem ảnh production v0.5.0 + chơi thử (âm thanh/FX/cảm ứng) → ACCEPTED Q01.**
 
 ## 5. Báo cáo thực hiện theo Phase
 
@@ -593,6 +614,17 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | Live E2E | P04 6/6 (CDP real-touch) + P03 14/14 + P02 15/15 PASS |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #6 — 2026-12-13 (Q01 — Visual redesign + vertical slice, v0.5.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `67d05e6` — feat(Q01): visual redesign + vertical slice (9 assets tự thiết kế, net verlet 8×5, audio WebAudio synth, camera 3 mốc, pause overlay, fps bridge, full-width tablet) |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49099670987 — ✓ |
+| URL | HTTP 200 |
+| Live E2E | P04 8/8 (gồm FPS 60 + pause) + P03 14/14 + P02 15/15 PASS = **37/37** |
+| Bằng chứng | 15 ảnh `after-q01` (preview) + 15 ảnh `after-q01-live` (production) |
+| Secret scan trước push | ✓ sạch |
+
 ### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
 
 | Version | Phase | Deploy # | Ngày | Xác minh live |
@@ -602,22 +634,26 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.3.0 | P03 (Shared Game Platform) | #3 | 2026-12-13 | Unit 31/31 + E2E 27/27 live — commit eb0bbfd |
 | 0.3.1 | P03.1 (thông báo cập nhật phiên bản mới) | #4 | 2026-12-13 | E2E live 14/14 + 15/15 — bundle CVyUtJXh |
 | 0.4.0 | P04 (Basketball core + Test Lab) | #5 | 2026-12-13 | Unit 58/58 + E2E live 35/35 — commit ca42531 |
+| 0.5.0 | Q01 (Visual redesign + vertical slice) | #6 | 2026-12-13 | Unit 58/58 + E2E live 37/37 — commit 67d05e6 |
 
 ## 9. Known Issues
 
 | ID | Mô tả | Mức độ | Trạng thái |
 |---|---|---|---|
 | KI-001 | TS 7.0.2 chưa tương thích typescript-eslint → dùng 5.9.x | Info | OPEN (đã có phương án) |
-| KI-002 | Nghiệm thu cảm ứng cuối cùng cần thiết bị thật của ND (mobile-first) | Medium | OPEN — cổng nghiệm thu từng phase gameplay |
+| KI-002 | Nghiệm thu cảm ứng + âm thanh cuối cùng cần thiết bị thật của ND (mobile-first) | Medium | OPEN — cổng nghiệm thu từng phase gameplay |
 | KI-003 | 3 warning ESLint react-refresh (Toast/Confirm/i18n) — chỉ ảnh hưởng Fast Refresh dev, không ảnh hưởng production | Info | OPEN (chấp nhận) |
+| KI-004 | Bóng spawn đè lưới rổ (phát hiện audit Q00) | Medium | **FIXED trong Q01** — ppmY tách hệ số dọc, bóng idle dưới lưới (ảnh after-q01) |
+| KI-005 | Tablet ngang/desktop bị ép cột 560px (phát hiện audit Q00) | Medium | **FIXED trong Q01** — .page:has(.gamepage) max-width 1080px @≥900px |
+| KI-006 | Emoji 🪙 lỗi font (hiện □) trên một số máy Windows | Low | OPEN — thay bằng icon tự vẽ trong Q02 |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **Q00 Quality Audit XONG** (docs/QUALITY_AUDIT.md + 15 ảnh production + tag khôi phục `v0.4.0-q00-baseline`) — **REVIEW REQUIRED: chờ ND duyệt kế hoạch Q01–Q06 + kiến trúc nâng cấp**. Không sửa code gameplay/render trước khi được duyệt.
-- **Đã xong (giữ nguyên):** P01–P04 nền kỹ thuật (PWA, DB/backup, platform dùng chung, physics 240Hz, hoop machine, Test Lab, 3 suite E2E — unit 58/58, E2E live 35/35).
-- **Kế hoạch chờ duyệt:** Q01 visual redesign + vertical slice → Q02 game feel/input → Q03 3 chế độ + 20 màn + result/rewards → Q04 audio/FX/shop/skins → Q05 final QA → Q06 release. Chi tiết + tiêu chí nghiệm thu + bằng chứng: audit §8.
-- **Lỗi tồn tại:** KI-001 (TS7), KI-002 (máy thật), KI-003 (3 warning react-refresh); **mới phát hiện (audit):** bóng spawn đè lưới, tablet ngang ép cột, emoji 🪙 lỗi font — xếp xử lý trong Q01/Q02.
-- **Quyết định chờ ND:** duyệt audit (Q00) → triển khai Q01.
+- **Phase hiện tại:** **Q01 Visual redesign + vertical slice XONG — deploy #6 live v0.5.0 (commit 67d05e6)** — TESTED, chờ ND xem ảnh + chơi thử → ACCEPTED. Tiếp theo: Q02 game feel (chạm-bóng-cầm-vuốt-thả theo D-22, hướng vuốt quyết định hướng bóng, computeLaunch v2 + recalibrate lab + canonical E2E).
+- **Đã xong (giữ nguyên):** P01–P04 nền kỹ thuật (PWA, DB/backup, platform dùng chung, physics 240Hz, hoop machine, Test Lab, 3 suite E2E — unit 58/58, E2E live 37/37); Q00 audit; Q01 render/audio/pause/asset pipeline.
+- **Kế hoạch:** Q02 game feel/input → Q03 3 chế độ + 20 màn + result/rewards → Q04 audio/FX/shop/skins hoàn thiện → Q05 final QA → Q06 release. Chi tiết: audit §8.
+- **Lỗi tồn tại:** KI-001, KI-002, KI-003, KI-006 (đã fix KI-004, KI-005 trong Q01).
+- **Quyết định chờ ND:** nghiệm thu Q01 (ảnh after-q01-live + chơi thử production) → duyệt Q02.
 
 ## 11. Lịch sử phiên bản
 
@@ -629,3 +665,4 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.3.0 | 2026-12-13 | P03: Shared Game Platform (bus + session + achievements + progress + bridge) — deploy #3, chờ nghiệm thu |
 | 0.3.1 | 2026-12-13 | P03.1: thông báo cập nhật phiên bản mới (banner + Cập nhật ngay, SW prompt) — deploy #4, chờ ND kiểm tra máy thật |
 | 0.4.0 | 2026-12-13 | P04: Basketball core — physics thuần + hoop machine + swipe + Test Lab v1 — deploy #5, chờ nghiệm thu |
+| 0.5.0 | 2026-12-13 | Q01: Visual redesign + vertical slice — arena render tự thiết kế, net verlet, audio synth, pause, full-width tablet — deploy #6, chờ nghiệm thu |
