@@ -25,7 +25,7 @@
 | P02.1 | Fix pull-to-refresh (phản hồi ND) | ACCEPTED (LOG #004) | overscroll-behavior none — E2E 15/15 |
 | P03 | Shared Game Platform | ACCEPTED (LOG #007) | Deploy #3–#4 live; unit 31/31 + E2E 14/14 |
 | P03.1 | Thông báo cập nhật phiên bản mới (phản hồi ND) | ACCEPTED (LOG #007) | Deploy #4 live; banner Cập nhật ngay hoạt động |
-| P04 | Basketball core (physics + hoop + Test Lab) | IN PROGRESS (LOG #007) | Trọng tâm lỗi #1/#4 của ND |
+| P04 | Basketball core (physics + hoop + Test Lab) | TESTING (LOG #008 — chờ nghiệm thu) | Deploy #5 live; unit 58/58 + lab 6/6 + E2E 6/6 CDP real-touch |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -218,6 +218,45 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 
 **Trạng thái:** IN PROGRESS.
 
+### LOG #008 — 2026-12-13
+
+**Người gửi:** AGENT → ND
+
+**Loại tương tác:** Report (P04)
+
+**Nội dung — P04 Basketball Core (v0.4.0, deploy #5):**
+
+| Module | Nội dung |
+|---|---|
+| `physics/types.ts` | PhysicsConfig: gravity 9.81, **dt 1/240s**, ball 0.115m, rim (0, 3.05, 4.6) r=0.2286 + tube 0.02, board z=4.98, **madeRadius 0.33** (forgiveness arcade — cấu hình rõ) |
+| `physics/integrator.ts` | Semi-implicit Euler fixed timestep + `simulateTrajectory` (preview dùng CÙNG integrator) |
+| `physics/collisions.ts` | Vành = **torus đúng** (tube 0.02 — sửa bug tube=ballR khiến bóng giữa lỗ rổ vẫn "chạm vành"), bảng (plane + rect), sàn (restitution) |
+| `physics/hoop.ts` | **ShotResolver state machine**: MADE (xuyên mặt phẳng vành từ trên xuống trong madeRadius), SWISH (made + 0 contact), MISS (floor/timeout/past-hoop); idempotent theo shotId; rim/board contact tracked → rim-only không bao giờ điểm |
+| `physics/simulation.ts` | `simulateShot` headless — cùng stepping với scene |
+| `launch.ts` | swipe→vận tốc: **power chủ yếu theo độ dài kéo** (deterministic, chống-flake E2E), speed bonus nhỏ; góc ném 58°; chuẩn hóa theo viewport |
+| `input/swipeInput.ts` | Pointer events thuần: swipe lên = ném; tap ngắn/vuốt xuống/cancel bị loại |
+| `scenes/GameplayScene.ts` | Phaser 4: sân 2.5D (sàn + bảng + vành ellipse + lưới), bóng, preview dots, fixed-step accumulator, HUD callback → React |
+| `BasketballGame.ts` | GameModule: mount Phaser vào container, destroy sạch (nav lặp 3 lần không leak) |
+| `testlab/` | **Gameplay Test Lab v1**: quét dải vận tốc + 4 bất biến |
+
+**Lỗi lab đã bắt & sửa (bằng chứng quy trình ND yêu cầu):**
+1. **Torus sai** — tube = ballRadius → bóng ở giữa lỗ rổ vẫn va vành → 0% ghi điểm toàn ma trận → tube 0.02.
+2. **Band hẹp + hỗn loạn** — dao động vành bật ra/funnel vào thất thường → dt 240Hz + restitution 0.3 + damping.
+3. **Sensitivity dz/dv lớn** — góc 52°→**58°** giảm một nửa → band liền mạch.
+4. **Viewport mismatch** — scene map swipe theo canvas (517px) thay vì viewport (844px) → cú vuốt chuẩn thành v=10.5 → đồng bộ launchVp = window inner.
+5. **Contact type thiếu** — TS build bắt → thêm `Contact`.
+
+**Kết quả calibration (lab):** dải ghi điểm **[7.65–7.85] + bank-shot [8.1–8.4]**; cú vuốt chuẩn E2E (450px/150ms) → **SWISH**; tỉ lệ vào rổ fine-scan ≈ 17% (skill-based).
+
+**Kiểm thử:**
+- Unit + Lab **58/58 PASS**: INTEG 3 · PROJ 3 · HOOP 10 (độc lập, gồm idempotent + rim-only không điểm) · SWIPE 5 (jsdom) · WALLET 5 · ACH 4 · PROG(platform) 3 · SESS 5 · DB 4 · BK 7 · MIG 3 · LAB 6 (calibration + canonical + 4 bất biến)
+- E2E **P04 6/6 PASS trên LIVE** — **CDP real-touch**: vuốt chuẩn → bóng bay → +2 điểm (physics thật, không fake); ném yếu → không điểm; nav lặp không leak; 0 console error
+- Regression: P03 14/14 + P02 15/15 PASS
+
+**Deploy #5:** run 49093505626 ✓ — E2E live P04 6/6 + P03 14/14 + P02 15/15.
+
+**Trạng thái:** REPORTED — chờ ND chơi thử Endless trên điện thoại + nghiệm thu P04 → duyệt P05 (collision/scoring hardening + lab mở rộng).
+
 ## 5. Báo cáo thực hiện theo Phase
 
 ### P01 — PROJECT AUDIT & ARCHITECTURE (đang thực hiện)
@@ -341,6 +380,20 @@ docs/               8 file bàn giao theo Master Prompt §13
 
 **Kết luận:** P03 hoàn thành kỹ thuật + triển khai. **Trạng thái nghiệm thu: TESTING — chờ ND.** Việc kế tiếp: P04 Basketball core + Gameplay Test Lab.
 
+### P04 — BASKETBALL CORE (hoàn thành kỹ thuật — chờ nghiệm thu)
+
+**Mục tiêu:** Gameplay ném bóng THẬT: physics thuần TS verifiable, hoop detection state machine, cảm ứng swipe, preview cùng integrator, Test Lab v1. (Trọng tâm lỗi #1 + #4 của ND.)
+
+**Phạm vi:** Chế độ Endless-lite (sân tập) chơi được thật; campaign/time-attack còn khóa đến P06. Graphics tối thiểu (P07 polish), scoring cơ bản (P05 config).
+
+**Kiến trúc chống lỗi #1:** physics THUẦN TS (không phụ thuộc Phaser) — scene, preview, headless lab **dùng chung integrator + resolver**; mọi kết quả cú ném do state machine quyết định từ vị trí/vận tốc, KHÔNG bao giờ từ animation.
+
+**Xem LOG #008** cho chi tiết module, 5 lỗi lab bắt được và calibration (dải điểm [7.65–7.85] + bank [8.1–8.4], canonical → SWISH, make-rate ≈ 17%).
+
+**File đã tạo:** `src/games/basketball/physics/{types,integrator,collisions,hoop,simulation,projection}.ts` + `physics.test.ts` + `hoop.test.ts`, `input/swipeInput.ts` + test, `launch.ts`, `scenes/GameplayScene.ts`, `BasketballGame.ts`, `testlab/basketball.lab.test.ts`, `scripts/pw-phase4.cjs`. Sửa: `BasketballPages.tsx` (endless chơi được), i18n +8 keys, CSS game-host/HUD, registry 0.4.0, jsdom (dev).
+
+**Kết luận:** P04 hoàn thành kỹ thuật + triển khai. **Trạng thái nghiệm thu: TESTING — chờ ND.** Việc kế tiếp: P05.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 *(Ghi khi triển khai — dự kiến ADR-001 stack, ADR-002 physics thuần TS độc lập, ADR-003 hoop state machine, ADR-004 fixed timestep + determinism, ADR-005 projection 2.5D, ADR-006 swipe→launch mapping, ADR-007 React↔Phaser bridge, ADR-008 Dexie schema + DataBackend, ADR-009 registry games 02–07, ADR-010 PWA autoUpdate.)*
@@ -430,6 +483,27 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 
 **Tổng cộng: Unit 31/31 · E2E 27/27 (P02 15 + P03 12) — tất cả chạy trên production URL sau deploy #3.**
 
+### UNIT + LAB — P04 basketball (vitest + fake-indexeddb + jsdom) — 2026-12-13 — 27/27 PASS (tổng 58/58)
+
+| Nhóm | Test | Kết quả |
+|---|---|---|
+| INTEG-01..03 | determinism · gravity g*dt · hội tụ giữa các dt | 3/3 PASS |
+| PROJ-01..03 | scale theo z · x đơn điệu · y đơn điệu | 3/3 PASS |
+| HOOP-01..10 | made chuẩn · swish strict · miss ngắn · strong/bảng · rim-only miss · lateral · idempotent · determinism · luôn 1 kết quả · apex | 10/10 PASS |
+| SWIPE-01..05 | vector đúng · vuốt xuống bỏ qua · tap bỏ qua · cancel · onAim | 5/5 PASS |
+| LAB (6) | calibration band · canonical SWISH · determinism · rim-only 0 điểm · phân bố fine-scan · lateral vô swish | 6/6 PASS |
+
+### E2E P04 (Playwright + CDP REAL-TOUCH, 390×844, LIVE) — 2026-12-13 — 6/6 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| P4-01 | Endless chơi được; 2 mode còn khóa P06 | PASS | tile-active=1, chip "Mở ở P06"×2 |
+| P4-02 | Canvas Phaser render + HUD | PASS | score=0 |
+| P4-03 | **CDP real-touch vuốt chuẩn → ghi điểm physics thật** | PASS | score=2, shots=1, made=1 |
+| P4-04 | Ném yếu → không điểm | PASS | score giữ nguyên, shots=2 |
+| P4-05 | Nav lặp 3 lần — destroy sạch | PASS | canvas mỗi lần 1, 0 lỗi |
+| P4-06 | 0 console error | PASS | listener rỗng |
+
 ## 8. Nhật ký triển khai GitHub
 
 **Repository:** https://github.com/huyhoanghp/mini-games-hub (PUBLIC — ND duyệt LOG #002)
@@ -477,6 +551,16 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | Live E2E | P03 14/14 PASS + regression P02 15/15 PASS |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #5 — 2026-12-13 (P04 — Basketball core, v0.4.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `ca42531` — feat(P04): basketball core - pure TS physics (240Hz) + hoop state machine + swipe input + Phaser 4 scene + Gameplay Test Lab v1 |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49093505626 — ✓ |
+| URL | HTTP 200 |
+| Live E2E | P04 6/6 (CDP real-touch) + P03 14/14 + P02 15/15 PASS |
+| Secret scan trước push | ✓ sạch |
+
 ### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
 
 | Version | Phase | Deploy # | Ngày | Xác minh live |
@@ -485,6 +569,7 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.2.1 | P02.1 (fix pull-to-refresh) | #2 | 2026-12-13 | E2E 15/15 — bundle DX2_xuH3 |
 | 0.3.0 | P03 (Shared Game Platform) | #3 | 2026-12-13 | Unit 31/31 + E2E 27/27 live — commit eb0bbfd |
 | 0.3.1 | P03.1 (thông báo cập nhật phiên bản mới) | #4 | 2026-12-13 | E2E live 14/14 + 15/15 — bundle CVyUtJXh |
+| 0.4.0 | P04 (Basketball core + Test Lab) | #5 | 2026-12-13 | Unit 58/58 + E2E live 35/35 — commit ca42531 |
 
 ## 9. Known Issues
 
@@ -496,12 +581,12 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** P03 + P03.1 XONG kỹ thuật (deploy #4 live, E2E live 29/29) — **chờ ND kiểm tra cơ chế cập nhật trên điện thoại (chuyển tiếp một lần 0.2.1→0.3.1: mở → tắt hẳn → mở lại → Settings hiện 0.3.1; từ giờ có bản mới sẽ có banner "Cập nhật ngay") + nghiệm thu P03**. Việc kế tiếp: P04 Basketball core + Gameplay Test Lab.
-- **Đã xong:** P01 ACCEPTED; P02 ACCEPTED (v0.2.1); P03 platform dùng chung (event bus, session, achievements, progress, inventory, bridge `__mgh`, GameModule interface); P03.1 Update Prompt (SW prompt mode + banner cập nhật).
+- **Phase hiện tại:** P04 XONG kỹ thuật (deploy #5 live, unit 58/58 + E2E live 35/35) — **chờ ND chơi thử Endless trên điện thoại + nghiệm thu P04**. Việc kế tiếp: P05 Physics & scoring hardening.
+- **Đã xong:** P01 ACCEPTED; P02 ACCEPTED; P03 + P03.1 ACCEPTED; P04 basketball core: physics 240Hz, hoop state machine (made/swish/miss idempotent), swipe input, Phaser scene, Test Lab v1 (calibration [7.65–7.85] + bank [8.1–8.4], canonical SWISH).
 - **Đang làm:** không (dừng chờ nghiệm thu theo quy trình).
-- **Việc chưa làm:** P04 (Phaser scene + SwipeInput + physics thuần + hoop state machine + Test Lab v1), P05–P10.
+- **Việc chưa làm:** P05 (collision/scoring hardening + lab ma trận mở rộng), P06 (3 chế độ thật + result + rewards), P07 (graphics/audio), P08 (shop/skins), P09 (QA/perf), P10 (final).
 - **Lỗi tồn tại:** không; KI-001 (TS7), KI-002 (cần máy thật), KI-003 (3 warning react-refresh).
-- **Quyết định chờ ND:** xác nhận banner cập nhật hoạt động trên máy thật + nghiệm thu P03 → duyệt P04.
+- **Quyết định chờ ND:** nghiệm thu P04 → duyệt P05.
 
 ## 11. Lịch sử phiên bản
 
@@ -512,3 +597,4 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.2.1 | 2026-12-13 | P02.1: chặn pull-to-refresh theo phản hồi ND — deploy #2 |
 | 0.3.0 | 2026-12-13 | P03: Shared Game Platform (bus + session + achievements + progress + bridge) — deploy #3, chờ nghiệm thu |
 | 0.3.1 | 2026-12-13 | P03.1: thông báo cập nhật phiên bản mới (banner + Cập nhật ngay, SW prompt) — deploy #4, chờ ND kiểm tra máy thật |
+| 0.4.0 | 2026-12-13 | P04: Basketball core — physics thuần + hoop machine + swipe + Test Lab v1 — deploy #5, chờ nghiệm thu |
