@@ -23,12 +23,23 @@ export function scoreShot(res: ShotResolution): number {
 
 const CONFETTI_COLORS = [0xfde047, 0xff5a1f, 0x37e0c8, 0x5fa8ff, 0xffffff]
 
+const NET_COLS = 8
+const NET_ROWS = 5
+
 interface NetPoint {
   x: number
   y: number
+  z: number
   px: number
   py: number
+  pz: number
   pinned: boolean
+}
+
+interface NetLink {
+  a: number
+  b: number
+  rest: number
 }
 
 interface Particle {
@@ -51,11 +62,12 @@ export class GameplayScene extends Phaser.Scene {
   private rimBackImg!: Phaser.GameObjects.Image
   private rimFrontImg!: Phaser.GameObjects.Image
   private poleGfx!: Phaser.GameObjects.Graphics
-  private netGfx!: Phaser.GameObjects.Graphics
+  private netBackGfx!: Phaser.GameObjects.Graphics
+  private netFrontGfx!: Phaser.GameObjects.Graphics
   private previewGfx!: Phaser.GameObjects.Graphics
   private flashText!: Phaser.GameObjects.Text
 
-  private state: 'ready' | 'flying' | 'resetting' = 'ready'
+  private state: 'ready' | 'flying' | 'scored' | 'falling' | 'settle' = 'ready'
   private simPos: Vec3 = { ...this.cfg.launchOrigin }
   private simVel: Vec3 = { x: 0, y: 0, z: 0 }
   private resolver: ShotResolver = new ShotResolver('live', this.cfg)
@@ -65,8 +77,16 @@ export class GameplayScene extends Phaser.Scene {
   private made = 0
   private launchVp = { width: window.innerWidth, height: window.innerHeight }
   private detachInput: (() => void) | null = null
+  private postScoreClock = 0
+  private floorBounces = 0
+  private netExited = false
+  private shotClock = 0
+  private fpsAccum = 0
+  private fpsFrames = 0
+  private lowQuality = false
 
   private net: NetPoint[] = []
+  private links: NetLink[] = []
   private rimShakeT = 0
   private boardShakeT = 0
   private spin = 0
@@ -106,11 +126,12 @@ export class GameplayScene extends Phaser.Scene {
     this.hoopBackImg = this.add.image(0, 0, 'hoop-back').setOrigin(0, 0).setDepth(1.2)
     this.rimBackImg = this.add.image(0, 0, 'rim-back').setOrigin(0.5, 0.5).setDepth(1.6)
     this.shadowImg = this.add.image(0, 0, 'shadow').setDepth(1.8)
+    this.netBackGfx = this.add.graphics().setDepth(2.2)
     this.ballBase = this.add.image(0, 0, 'ball-base').setDepth(2.5)
     this.ballSeams = this.add.image(0, 0, 'ball-seams').setDepth(2.6)
+    this.netFrontGfx = this.add.graphics().setDepth(2.8)
+    this.previewGfx = this.add.graphics().setDepth(2.9)
     this.rimFrontImg = this.add.image(0, 0, 'rim-front').setOrigin(0.5, 0.5).setDepth(3)
-    this.netGfx = this.add.graphics().setDepth(3.1)
-    this.previewGfx = this.add.graphics().setDepth(2.8)
     this.flashText = this.add
       .text(width / 2, height * 0.34, '', {
         fontFamily: 'system-ui, sans-serif',
@@ -188,126 +209,142 @@ export class GameplayScene extends Phaser.Scene {
   private rimCy = 0
   private rimCx = 0
 
-  /* ---------- NET (verlet) ---------- */
+  /* ---------- NET (2.5D verlet, world space) ---------- */
 
-  private initNet(): void {
-    const COLS = 8
-    const ROWS = 5
-    this.net = []
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const p = this.netAnchor(c, r, COLS)
-        this.net.push({ x: p.x, y: p.y, px: p.x, py: p.y, pinned: r === 0 })
-      }
+  private netAnchorWorld(c: number, r: number): Vec3 {
+    const rc = this.cfg.rim.center
+    const ang = (c / NET_COLS) * Math.PI * 2 + Math.PI / NET_COLS
+    const radius = this.cfg.rim.radius * (1 - r * 0.1)
+    return {
+      x: rc.x + Math.cos(ang) * radius,
+      y: rc.y - r * 0.105,
+      z: rc.z + Math.sin(ang) * radius
     }
   }
 
-  private netAnchor(c: number, r: number, COLS: number): { x: number; y: number } {
-    const ang = (c / COLS) * Math.PI * 2 + Math.PI / COLS
-    const shrink = 1 - r * 0.085
-    const seg = this.rimRx * 0.34
-    return {
-      x: this.rimCx + Math.cos(ang) * this.rimRx * 0.94 * shrink,
-      y: this.rimCy + Math.sin(ang) * this.rimRx * 0.30 * shrink + r * seg
+  private initNet(): void {
+    this.net = []
+    for (let r = 0; r < NET_ROWS; r++) {
+      for (let c = 0; c < NET_COLS; c++) {
+        const p = this.netAnchorWorld(c, r)
+        this.net.push({ x: p.x, y: p.y, z: p.z, px: p.x, py: p.y, pz: p.z, pinned: r === 0 })
+      }
     }
+    this.links = []
+    const idx = (r: number, c: number) => r * NET_COLS + c
+    for (let r = 0; r < NET_ROWS - 1; r++) {
+      for (let c = 0; c < NET_COLS; c++) {
+        this.links.push({ a: idx(r, c), b: idx(r + 1, c), rest: 0 })
+        this.links.push({ a: idx(r, c), b: idx(r + 1, (c + 1) % NET_COLS), rest: 0 })
+        this.links.push({ a: idx(r, c), b: idx(r + 1, (c - 1 + NET_COLS) % NET_COLS), rest: 0 })
+      }
+    }
+    for (let r = 1; r < NET_ROWS; r++) {
+      for (let c = 0; c < NET_COLS; c++) {
+        this.links.push({ a: idx(r, c), b: idx(r, (c + 1) % NET_COLS), rest: 0 })
+      }
+    }
+    for (const l of this.links) {
+      l.rest = this.netDist(l.a, l.b) * 0.94
+    }
+  }
+
+  private netDist(a: number, b: number): number {
+    const p = this.net[a]
+    const q = this.net[b]
+    return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)
   }
 
   private stepNet(dt: number): void {
-    const COLS = 8
-    const ROWS = 5
-    const gravity = 900
-    const damping = 0.985
-    const bx = this.ballBase.x
-    const by = this.ballBase.y
-    const br = this.ballBase.displayWidth / 2
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const p = this.net[r * COLS + c]
-        if (p.pinned) {
-          const a = this.netAnchor(c, r, COLS)
-          p.x = a.x
-          p.y = a.y
-          continue
-        }
-        const vx = (p.x - p.px) * damping
-        const vy = (p.y - p.py) * damping
-        p.px = p.x
-        p.py = p.y
-        p.x += vx
-        p.y += vy + gravity * dt * dt
-        const dx = p.x - bx
-        const dy = p.y - by
-        const d = Math.hypot(dx, dy)
-        const minD = br + 4
-        if (d < minD && d > 0.001) {
-          const push = (minD - d) * 0.6
+    const gravity = 6.5
+    const damping = 0.962
+    const ballActive = this.state !== 'ready' && this.state !== 'settle'
+    const rc = this.cfg.rim.center
+    const nearBall =
+      ballActive &&
+      Math.hypot(this.simPos.x - rc.x, this.simPos.y - rc.y, this.simPos.z - rc.z) < 1.1
+    const minD = this.cfg.ballRadius + 0.03
+    for (const p of this.net) {
+      if (p.pinned) continue
+      const vx = (p.x - p.px) * damping
+      const vy = (p.y - p.py) * damping
+      const vz = (p.z - p.pz) * damping
+      p.px = p.x
+      p.py = p.y
+      p.pz = p.z
+      p.x += vx
+      p.y += vy - gravity * dt * dt
+      p.z += vz
+      if (nearBall) {
+        const dx = p.x - this.simPos.x
+        const dy = p.y - this.simPos.y
+        const dz = p.z - this.simPos.z
+        const d = Math.hypot(dx, dy, dz)
+        if (d < minD && d > 1e-6) {
+          const push = (minD - d) * 0.85
           p.x += (dx / d) * push
-          p.y += (dy / d) * push + Math.min(Math.abs(this.simVel.y) * 0.12, 3)
+          p.y += (dy / d) * push
+          p.z += (dz / d) * push
+        } else if (d < minD * 2.4) {
+          const drag = Math.min(1.4 * dt, 0.02)
+          p.x += this.simVel.x * drag
+          p.y += this.simVel.y * drag
+          p.z += this.simVel.z * drag
         }
       }
     }
-    for (let iter = 0; iter < 3; iter++) {
-      for (let r = 0; r < ROWS - 1; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const a = this.net[r * COLS + c]
-          const b = this.net[(r + 1) * COLS + c]
-          this.constrain(a, b, this.rimRx * 0.34)
-          const b2 = this.net[(r + 1) * COLS + ((c + 1) % COLS)]
-          this.constrain(a, b2, this.rimRx * 0.36)
-        }
-      }
-      for (let c = 0; c < COLS; c++) {
-        for (let r = 1; r < ROWS; r++) {
-          const a = this.net[r * COLS + c]
-          const b = this.net[r * COLS + ((c + 1) % COLS)]
-          this.constrain(a, b, this.rimRx * 0.3)
-        }
+    const iters = this.lowQuality ? 2 : 3
+    for (let iter = 0; iter < iters; iter++) {
+      for (const l of this.links) {
+        this.constrain(l)
       }
     }
   }
 
-  private constrain(a: NetPoint, b: NetPoint, rest: number): void {
+  private constrain(l: NetLink): void {
+    const a = this.net[l.a]
+    const b = this.net[l.b]
+    if (a.pinned && b.pinned) return
     const dx = b.x - a.x
     const dy = b.y - a.y
-    const d = Math.hypot(dx, dy) || 0.0001
-    const diff = (d - rest) / d
-    if (a.pinned && b.pinned) return
+    const dz = b.z - a.z
+    const d = Math.hypot(dx, dy, dz) || 1e-6
+    const diff = (d - l.rest) / d
     if (a.pinned) {
       b.x -= dx * diff
       b.y -= dy * diff
+      b.z -= dz * diff
     } else if (b.pinned) {
       a.x += dx * diff
       a.y += dy * diff
+      a.z += dz * diff
     } else {
       a.x += dx * diff * 0.5
       a.y += dy * diff * 0.5
+      a.z += dz * diff * 0.5
       b.x -= dx * diff * 0.5
       b.y -= dy * diff * 0.5
+      b.z -= dz * diff * 0.5
     }
   }
 
   private drawNet(): void {
-    const COLS = 8
-    const ROWS = 5
-    const g = this.netGfx
-    g.clear()
-    g.lineStyle(2, 0xf4f7ff, 0.85)
-    for (let r = 0; r < ROWS - 1; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const a = this.net[r * COLS + c]
-        const b = this.net[(r + 1) * COLS + c]
-        const b2 = this.net[(r + 1) * COLS + ((c + 1) % COLS)]
-        g.lineBetween(a.x, a.y, b.x, b.y)
-        g.lineBetween(a.x, a.y, b2.x, b2.y)
-      }
-    }
-    g.lineStyle(1.5, 0xf4f7ff, 0.5)
-    for (let r = 1; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const a = this.net[r * COLS + c]
-        const b = this.net[r * COLS + ((c + 1) % COLS)]
-        g.lineBetween(a.x, a.y, b.x, b.y)
-      }
+    const vp = this.cfgData.viewport
+    const screen = this.net.map((p) => project(p, vp))
+    const ballZ = this.simPos.z
+    const back = this.netBackGfx
+    const front = this.netFrontGfx
+    back.clear()
+    front.clear()
+    for (const l of this.links) {
+      const a = this.net[l.a]
+      const b = this.net[l.b]
+      const sa = screen[l.a]
+      const sb = screen[l.b]
+      const midZ = (a.z + b.z) / 2
+      const g = midZ > ballZ + 0.005 ? back : front
+      g.lineStyle(2, 0xf4f7ff, g === back ? 0.6 : 0.9)
+      g.lineBetween(sa.x, sa.y, sb.x, sb.y)
     }
   }
 
@@ -393,6 +430,7 @@ export class GameplayScene extends Phaser.Scene {
     this.simPos = { ...this.cfg.launchOrigin }
     this.resolver = new ShotResolver(`live-${this.shots}`, this.cfg)
     this.accumulator = 0
+    this.shotClock = 0
     this.state = 'flying'
     this.shots++
     this.spin = 0
@@ -409,9 +447,11 @@ export class GameplayScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     const dt = Math.min(delta, 100) / 1000
-    if (this.state === 'flying') {
+    this.trackQuality(dt)
+    if (this.state !== 'ready') {
       this.accumulator += dt
-      let resolution: ShotResolution | null = null
+      this.shotClock += dt
+      let pendingResolution: ShotResolution | null = null
       let guard = 0
       while (this.accumulator >= this.cfg.dt && guard < 48) {
         this.accumulator -= this.cfg.dt
@@ -423,17 +463,32 @@ export class GameplayScene extends Phaser.Scene {
           contacts.push(c)
           this.onContactFx(c.kind)
         })
-        const res = this.resolver.onStep(prev, { pos: this.simPos, vel: this.simVel }, contacts)
-        if (res) {
-          resolution = res
-          break
+        const cur = { pos: this.simPos, vel: this.simVel }
+        if (this.state === 'flying') {
+          const res = this.resolver.onStep(prev, cur, contacts)
+          const miss =
+            res ??
+            (this.shotClock > 0.35 ? this.resolver.checkMiss(cur, this.shotClock) : null)
+          if (miss) {
+            pendingResolution = miss
+          }
+        } else if (this.state === 'scored') {
+          if (this.simPos.y < this.cfg.rim.center.y - 0.5) {
+            this.state = 'falling'
+            if (!this.netExited) {
+              this.netExited = true
+              playSfx('netExit')
+            }
+          }
         }
       }
-      this.spin -= dt * 9
-      this.updateTrail(dt)
-      this.syncBall()
-      if (resolution) this.finishShot(resolution)
+      if (pendingResolution) this.onShotResolved(pendingResolution)
+      if (this.state === 'falling' && this.shouldSettle()) this.beginSettle()
     }
+    this.postScoreClock = this.state === 'ready' ? 0 : this.postScoreClock + dt
+    if (this.state !== 'ready' && this.state !== 'settle') this.spin -= dt * 9
+    this.updateTrail(dt)
+    this.syncBall()
     this.rimShakeT = Math.max(0, this.rimShakeT - dt)
     this.boardShakeT = Math.max(0, this.boardShakeT - dt)
     this.applyShake()
@@ -442,48 +497,97 @@ export class GameplayScene extends Phaser.Scene {
     this.updateParticles(dt)
   }
 
+  private trackQuality(dt: number): void {
+    if (this.lowQuality) return
+    this.fpsAccum += dt
+    this.fpsFrames++
+    if (this.fpsAccum >= 2) {
+      const avg = this.fpsFrames / this.fpsAccum
+      this.fpsAccum = 0
+      this.fpsFrames = 0
+      if (avg < 45) this.lowQuality = true
+    }
+  }
+
   private onContactFx(kind: 'rim' | 'board' | 'floor'): void {
     if (kind === 'rim') {
       this.rimShakeT = 0.16
       playSfx('rim')
-      this.spawnParticles(this.rimCx, this.rimCy + 4, 6, 0xfff3c4, 130)
+      this.spawnParticles(this.rimCx, this.rimCy + 4, 3, 0xfff3c4, 95)
       this.cameras.main.shake(110, 0.0035)
     } else if (kind === 'board') {
       this.boardShakeT = 0.14
       playSfx('board')
-      this.spawnParticles(this.rimCx, this.rimCy - 40, 5, 0xdbe6f5, 110)
     } else {
+      if (this.state === 'falling') this.floorBounces++
       playSfx('bounce')
       this.ballBase.setScale(this.ballBase.scaleX * 1.0, this.ballBase.scaleY * 0.82)
       this.time.delayedCall(90, () => this.ballBase.setScale(1, 1))
       this.ballSeams.setScale(this.ballSeams.scaleX * 1.0, this.ballSeams.scaleY * 0.82)
       this.time.delayedCall(90, () => this.ballSeams.setScale(1, 1))
+      if (this.state === 'falling' && this.shouldSettle()) this.beginSettle()
     }
   }
 
-  private finishShot(res: ShotResolution): void {
+  private shouldSettle(): boolean {
+    const speed = Math.hypot(this.simVel.x, this.simVel.y, this.simVel.z)
+    return (
+      this.floorBounces >= 2 ||
+      (this.simPos.y < 0.5 && speed < 1.5) ||
+      this.postScoreClock > 4.5
+    )
+  }
+
+  private onShotResolved(res: ShotResolution): void {
     const points = scoreShot(res)
     this.score += points
     if (res.outcome !== 'miss') {
       this.made++
+      this.state = 'scored'
       playSfx('net')
-      this.spawnParticles(this.rimCx, this.rimCy + this.rimRx * 0.4, 16, 0, 210)
       if (res.outcome === 'swish') {
         playSfx('perfect')
-        this.cameras.main.shake(60, 0.002)
+        this.spawnParticles(this.rimCx, this.rimCy + this.rimRx * 0.45, 10, 0, 150)
       }
+      playSfx('crowd')
+    } else {
+      this.state = 'falling'
     }
-    this.state = 'resetting'
+    this.postScoreClock = 0
+    this.floorBounces = 0
+    this.netExited = false
     this.emitStats()
-    this.showFlash(res)
-    this.time.delayedCall(760, () => {
-      this.simPos = { ...this.cfg.launchOrigin }
-      this.simVel = { x: 0, y: 0, z: 0 }
-      this.state = 'ready'
-      this.syncBall()
-      this.zoomTo(1.15, 300)
-    })
+    this.time.delayedCall(120, () => this.showFlash(res))
     this.cfgData.onResolved(res, points)
+  }
+
+  private beginSettle(): void {
+    if (this.state === 'settle' || this.state === 'ready') return
+    this.state = 'settle'
+    this.tweens.add({
+      targets: [this.ballBase, this.ballSeams, this.shadowImg],
+      alpha: 0,
+      duration: 240,
+      ease: 'Sine.easeIn',
+      onComplete: () => {
+        this.simPos = { ...this.cfg.launchOrigin }
+        this.simVel = { x: 0, y: 0, z: 0 }
+        this.spin = 0
+        this.shotClock = 0
+        this.accumulator = 0
+        this.syncBall()
+        this.zoomTo(1.15, 300)
+        this.tweens.add({
+          targets: [this.ballBase, this.ballSeams, this.shadowImg],
+          alpha: 1,
+          duration: 180,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            this.state = 'ready'
+          }
+        })
+      }
+    })
   }
 
   private showFlash(res: ShotResolution): void {
@@ -528,7 +632,7 @@ export class GameplayScene extends Phaser.Scene {
   private updateTrail(dt: number): void {
     this.trailClock += dt
     const speed = Math.hypot(this.simVel.x, this.simVel.y, this.simVel.z)
-    if (this.trailClock > 0.028 && speed > 4.5) {
+    if (!this.lowQuality && this.trailClock > 0.028 && speed > 4.5) {
       this.trailClock = 0
       const ghost = this.add
         .image(this.ballBase.x, this.ballBase.y, 'ball-base')
@@ -550,8 +654,9 @@ export class GameplayScene extends Phaser.Scene {
   }
 
   private spawnParticles(x: number, y: number, count: number, tint: number, speed: number): void {
-    for (let i = 0; i < count; i++) {
-      const img = this.add.image(x, y, 'particle').setDepth(4).setDisplaySize(10, 10)
+    const n = this.lowQuality ? Math.ceil(count / 2) : count
+    for (let i = 0; i < n; i++) {
+      const img = this.add.image(x, y, 'particle').setDepth(4).setDisplaySize(9, 9)
       if (tint === 0) img.setTint(CONFETTI_COLORS[i % CONFETTI_COLORS.length])
       else img.setTint(tint)
       const ang = Math.random() * Math.PI * 2
@@ -561,7 +666,7 @@ export class GameplayScene extends Phaser.Scene {
         vx: Math.cos(ang) * v,
         vy: Math.sin(ang) * v - speed * 0.5,
         life: 0,
-        ttl: 0.55 + Math.random() * 0.35,
+        ttl: 0.42 + Math.random() * 0.3,
         spin: (Math.random() - 0.5) * 10
       })
     }

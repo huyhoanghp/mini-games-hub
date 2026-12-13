@@ -6,7 +6,9 @@ export type SfxName =
   | 'rim'
   | 'board'
   | 'net'
+  | 'netExit'
   | 'perfect'
+  | 'crowd'
   | 'floor'
   | 'click'
 
@@ -128,6 +130,13 @@ export function playSfx(name: SfxName): void {
       break
     case 'net':
       noise('highpass', 2400, 700, 0.3, 0.35)
+      break
+    case 'netExit':
+      noise('bandpass', 900, 320, 0.18, 0.22)
+      break
+    case 'crowd':
+      noise('bandpass', 500, 900, 0.7, 0.2)
+      window.setTimeout(() => noise('bandpass', 700, 500, 0.4, 0.12), 160)
       break
     case 'perfect':
       tone('sine', 660, 660, 0.12, 0.3)

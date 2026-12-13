@@ -92,7 +92,7 @@ async function main() {
 
   // P4-04: cú ném yếu (chạm đất trước rổ) → MISS, không điểm
   const scoreBefore = Number(stats1.score)
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(2300)
   await cdpSwipe(cdp, startX, startY, startX, startY - canvas.height * 0.18, 6, 260)
   let missedShot = false
   for (let i = 0; i < 20; i++) {
