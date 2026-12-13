@@ -25,7 +25,8 @@
 | P02.1 | Fix pull-to-refresh (phản hồi ND) | ACCEPTED (LOG #004) | overscroll-behavior none — E2E 15/15 |
 | P03 | Shared Game Platform | ACCEPTED (LOG #007) | Deploy #3–#4 live; unit 31/31 + E2E 14/14 |
 | P03.1 | Thông báo cập nhật phiên bản mới (phản hồi ND) | ACCEPTED (LOG #007) | Deploy #4 live; banner Cập nhật ngay hoạt động |
-| P04 | Basketball core (physics + hoop + Test Lab) | TESTING (LOG #008 — chờ nghiệm thu) | Deploy #5 live; unit 58/58 + lab 6/6 + E2E 6/6 CDP real-touch |
+| P04 | Basketball core (physics + hoop + Test Lab) | ACCEPTED như nền kỹ thuật; nâng cấp theo track Q (LOG #009) | Deploy #5 live; unit 58/58 + E2E 6/6 |
+| Q00 | Quality audit + kế hoạch Q01–Q06 | REVIEW REQUIRED (LOG #009 — chờ ND duyệt) | docs/QUALITY_AUDIT.md + 15 ảnh production |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -256,6 +257,37 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 **Deploy #5:** run 49093505626 ✓ — E2E live P04 6/6 + P03 14/14 + P02 15/15.
 
 **Trạng thái:** REPORTED — chờ ND chơi thử Endless trên điện thoại + nghiệm thu P04 → duyệt P05 (collision/scoring hardening + lab mở rộng).
+
+### LOG #009 — 2026-12-13
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Chỉ đạo lớn — PROJECT QUALITY RECOVERY
+
+**Nội dung ND:** Đánh giá sản phẩm hiện tại "còn cách rất xa yêu cầu và kỳ vọng ban đầu". Ra đặc tả nâng cấp chất lượng toàn diện: đồ họa premium (không placeholder), game feel thật (cầm bóng — ném — lưới phản ứng), âm thanh + FX đầy đủ, hoàn thiện 3 chế độ + 20 màn + skins/shop/reward, quy trình mới Q00–Q06, 5 tiêu chuẩn nghiệm thu nghiêm ngặt (không placeholder — điều khiển tự nhiên — có âm thanh/FX — đủ 3 chế độ — nghiệm thu bằng bằng chứng production chứ không phải báo cáo agent). Yêu cầu: KHÔNG làm lại từ đầu, giữ module đã tốt, tạo điểm khôi phục Git, bắt đầu bằng Q00 audit, trình kế hoạch chờ duyệt trước khi sửa lớn.
+
+**Các quyết định ND chốt mới (ghi vào §3):**
+- **D-20:** 5 tiêu chuẩn nghiệm thu nghiêm ngặt (S1–S5) là rào cản duyệt bắt buộc cho mọi phase Q.
+- **D-21:** Cấm đồ họa placeholder ở bản nghiệm thu cuối (bóng tròn đơn sắc/sân chữ nhật/lưới đường thẳng = FAIL).
+- **D-22:** Điều khiển phải "chạm bóng → giữ → vuốt → thả"; hướng vuốt quyết định hướng bóng; không nhận ném khi chạm ngoài vùng bóng.
+- **D-23:** Mỗi sự kiện gameplay phải có hình + chuyển động + âm thanh đồng bộ.
+- **D-24:** 3 chế độ + 20 màn phải có luật thật khác nhau; shop/reward hoạt động thật.
+- **D-25:** Nghiệm thu bằng bằng chứng production (ảnh/video/test/FPS), không bằng báo cáo tự khai.
+- **D-26:** Trạng thái chuẩn: CODED / RUNNING / TESTED / REVIEW REQUIRED / ACCEPTED — cấm ghi hoàn thành khi mới code.
+
+**Xử lý của Agent — Q00 QUALITY AUDIT (hoàn thành, chưa sửa code):**
+1. Điểm khôi phục: tag **`v0.4.0-q00-baseline`** (pushed).
+2. Baseline test chạy lại: unit+lab **58/58 PASS**; E2E 35/35 (đã live xác minh deploy #5).
+3. **Chụp 15 ảnh production** (Chromium + CDP real-touch): phone ×11, tablet dọc/ngang, desktop ×2 → `docs/audit-screenshots/`.
+4. Đánh giá trung thực theo S1–S5: **cả 4 tiêu chuẩn sản phẩm FAIL** (chi tiết trong audit): bóng tròn cam đơn sắc; sân 2 hình chữ nhật; lưới 5 đường thẳng; **bóng spawn đè lên lưới rổ**; 60% màn hình trống; tablet ngang bị ép cột 9/13 giữa màn hình trắng; 0 âm thanh; chạm anywhere là ném được; góc ném cố định 58° phá ngữ nghĩa hướng vuốt; chỉ 1 sân tập — 0/20 màn, 0 result, shop chưa mua được.
+5. Đối chiếu Master Prompt: §7.1/7.2/7.5/7.6/7.7/7.8/7.9/7.10 = THIẾU hoặc SAI; §7.3/7.4 physics+hoop = ĐẠT lõi (giữ nguyên).
+6. Nguyên nhân gốc: thứ tự phase đặt graphics/audio sau mechanics; không có asset pipeline; tiêu chí nghiệm thu thuần kỹ thuật.
+7. Bảng Giữ/Sửa/Bổ sung + kiến trúc nâng cấp + kế hoạch **Q01–Q06** với tiêu chí nghiệm thu + bằng chứng bắt buộc từng phase.
+8. Sửa README đồng bộ trạng thái (production = v0.4.0 `ca42531` deploy #5; track Q thay thế P05–P10).
+
+**Sản phẩm Q00:** `docs/QUALITY_AUDIT.md` + `docs/audit-screenshots/*` (15 ảnh) + `scripts/pw-audit.cjs` (đọa chụp có thể chạy lại) + README đồng bộ.
+
+**Trạng thái: REVIEW REQUIRED — chờ ND duyệt kế hoạch Q01–Q06 + kiến trúc đề xuất (audit §7–§8). Không triển khai Q01 trước khi được duyệt.**
 
 ## 5. Báo cáo thực hiện theo Phase
 
@@ -581,12 +613,11 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** P04 XONG kỹ thuật (deploy #5 live, unit 58/58 + E2E live 35/35) — **chờ ND chơi thử Endless trên điện thoại + nghiệm thu P04**. Việc kế tiếp: P05 Physics & scoring hardening.
-- **Đã xong:** P01 ACCEPTED; P02 ACCEPTED; P03 + P03.1 ACCEPTED; P04 basketball core: physics 240Hz, hoop state machine (made/swish/miss idempotent), swipe input, Phaser scene, Test Lab v1 (calibration [7.65–7.85] + bank [8.1–8.4], canonical SWISH).
-- **Đang làm:** không (dừng chờ nghiệm thu theo quy trình).
-- **Việc chưa làm:** P05 (collision/scoring hardening + lab ma trận mở rộng), P06 (3 chế độ thật + result + rewards), P07 (graphics/audio), P08 (shop/skins), P09 (QA/perf), P10 (final).
-- **Lỗi tồn tại:** không; KI-001 (TS7), KI-002 (cần máy thật), KI-003 (3 warning react-refresh).
-- **Quyết định chờ ND:** nghiệm thu P04 → duyệt P05.
+- **Phase hiện tại:** **Q00 Quality Audit XONG** (docs/QUALITY_AUDIT.md + 15 ảnh production + tag khôi phục `v0.4.0-q00-baseline`) — **REVIEW REQUIRED: chờ ND duyệt kế hoạch Q01–Q06 + kiến trúc nâng cấp**. Không sửa code gameplay/render trước khi được duyệt.
+- **Đã xong (giữ nguyên):** P01–P04 nền kỹ thuật (PWA, DB/backup, platform dùng chung, physics 240Hz, hoop machine, Test Lab, 3 suite E2E — unit 58/58, E2E live 35/35).
+- **Kế hoạch chờ duyệt:** Q01 visual redesign + vertical slice → Q02 game feel/input → Q03 3 chế độ + 20 màn + result/rewards → Q04 audio/FX/shop/skins → Q05 final QA → Q06 release. Chi tiết + tiêu chí nghiệm thu + bằng chứng: audit §8.
+- **Lỗi tồn tại:** KI-001 (TS7), KI-002 (máy thật), KI-003 (3 warning react-refresh); **mới phát hiện (audit):** bóng spawn đè lưới, tablet ngang ép cột, emoji 🪙 lỗi font — xếp xử lý trong Q01/Q02.
+- **Quyết định chờ ND:** duyệt audit (Q00) → triển khai Q01.
 
 ## 11. Lịch sử phiên bản
 

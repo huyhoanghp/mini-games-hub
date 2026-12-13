@@ -9,20 +9,31 @@ cài lên màn hình chính. **Game 01 — Basketball** đang được xây dự
 - **Cài iPhone (Safari):** Chia sẻ → *Thêm vào Màn hình chính*
 - Nhật ký dự án: [chat_mini_games.md](./chat_mini_games.md) · Đặc tả gốc: [Mini_games_Prompt.md](./Mini_games_Prompt.md)
 
-## Tiến độ theo phase
+## Tiến độ
+
+**Production:** v0.4.0 · commit `ca42531` · deploy #5 (xem [chat_mini_games.md](./chat_mini_games.md) §8)
+
+### Track chất lượng Q00–Q06 (chỉ đạo ND 2026-12-13 — xem [docs/QUALITY_AUDIT.md](./docs/QUALITY_AUDIT.md))
+
+| Phase | Hạng mục | Trạng thái |
+|---|---|---|
+| Q00 | Quality audit + kế hoạch nâng cấp | ✅ REVIEW REQUIRED — chờ ND duyệt |
+| Q01 | Visual redesign + vertical slice | ⏳ chờ duyệt Q00 |
+| Q02 | Game feel & input (chạm bóng, hướng vuốt) | ⏳ |
+| Q03 | 3 chế độ chơi + 20 màn + result/rewards | ⏳ |
+| Q04 | Audio, FX & shop/skins | ⏳ |
+| Q05 | Final QA (perf/offline/regression) | ⏳ |
+| Q06 | Release + evidence pack | ⏳ |
+
+### Phase gốc đã hoàn thành
 
 | Phase | Hạng mục | Trạng thái |
 |---|---|---|
 | P01 | Audit & kiến trúc | ✅ ACCEPTED |
-| P02 | App Foundation & PWA (shell 12 trang + Dexie + i18n + deploy) | ✅ DONE — chờ nghiệm thu |
-| P03 | Shared Game Platform (wallet/achievement/progress/registry) | ⏳ |
-| P04 | Basketball core gameplay + Gameplay Test Lab | ⏳ |
-| P05 | Physics & Scoring | ⏳ |
-| P06 | 3 chế độ + 20 màn | ⏳ |
-| P07 | Graphics & Audio | ⏳ |
-| P08 | Skins & Rewards (shop mở khóa thật) | ⏳ |
-| P09 | QA & Performance | ⏳ |
-| P10 | Finalization & Handover | ⏳ |
+| P02 | App Foundation & PWA | ✅ ACCEPTED (v0.2.1) |
+| P03/P03.1 | Shared Platform + update banner | ✅ ACCEPTED (v0.3.1) |
+| P04 | Basketball physics core + Test Lab | 🟡 TESTING — đang nâng cấp theo track Q |
+| P05–P10 | Hợp nhất vào track Q01–Q06 | — |
 
 > Trung thực: các trang chưa phát triển hiển thị rõ trạng thái "Mở ở Phase X" —
 > không có nút giả hay gameplay giả.
