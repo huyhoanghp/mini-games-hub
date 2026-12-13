@@ -121,6 +121,25 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 
 **Trạng thái:** REPORTED
 
+### LOG #004 — 2026-12-13
+
+**Người gửi:** ND
+
+**Loại tương tác:** Feedback khi nghiệm thu P02
+
+**Nội dung từ ND:** "ND đã cài PWA thì không cho hiệu ứng vuốt dọc trên màn hình điện thoại thành refresh trang (như vậy làm mất trải nghiệm app PWA mà vẫn như là đang mở trang web vậy)" — chặn pull-to-refresh.
+
+**Xử lý của Agent (v0.2.1, deploy #2):**
+- Nguyên nhân: Chrome Android kích hoạt pull-to-refresh khi trang ở đỉnh cuộn + vuốt xuống — hành vi mặc định của viewport scroller, kể cả ở display-mode standalone.
+- Fix tận gốc: `html, body { overscroll-behavior: none }` (src/styles/app.css) — chặn pull-to-refresh + hiệu ứng overscroll bounce ở cả browser lẫn PWA standalone; hành vi cuộn nội bộ không đổi.
+- Thêm check E2E **P2-15** (computed style `overscroll-behavior-y = none` trên html+body).
+- Bump version 0.2.1 → build → E2E 15/15 PASS (local) → deploy #2 → E2E 15/15 PASS trên live (bundle `index-DX2_xuH3.js`).
+
+**Kiểm chứng:** Deploy #2 run 49090286947 ✓ — live E2E 15/15 PASS, P2-15 xác nhận overscroll none trên production.
+**Cổng máy thật (KI-002):** ND vuốt dọc từ đỉnh trang trong PWA đã cài → KHÔNG còn refresh trang.
+
+**Trạng thái:** IMPLEMENTED — chờ ND xác nhận trên máy thật + nghiệm thu P02.
+
 ## 5. Báo cáo thực hiện theo Phase
 
 ### P01 — PROJECT AUDIT & ARCHITECTURE (đang thực hiện)
@@ -288,11 +307,21 @@ Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc l
 | Live E2E | 14/14 PASS trên production URL |
 | Rollback | `git revert` + re-push, hoặc re-run workflow commit cũ |
 
+### Deploy #2 — 2026-12-13 (P02.1 — fix pull-to-reply theo phản hồi ND, v0.2.1)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `348ca28` — fix(P02): chặn pull-to-refresh PWA (overscroll-behavior none) — phản hồi ND |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49090286947 — ✓ |
+| URL | HTTP 200 · bundle `index-DX2_xuH3.js` |
+| Live E2E | 15/15 PASS (thêm P2-15 overscroll none) |
+
 ### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
 
 | Version | Phase | Deploy # | Ngày | Xác minh live |
 |---|---|---|---|---|
 | 0.2.0 | P02 | #1 | 2026-12-13 | E2E 14/14 + 6/6 asset 200 |
+| 0.2.1 | P02.1 (fix pull-to-refresh) | #2 | 2026-12-13 | E2E 15/15 — bundle DX2_xuH3 |
 
 ## 9. Known Issues
 
@@ -303,7 +332,7 @@ Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc l
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** P02 XONG kỹ thuật (deploy #1 live, unit 14/14 + E2E live 14/14) — **chờ ND nghiệm thu**. Việc kế tiếp: P03 Shared Game Platform.
+- **Phase hiện tại:** P02 + P02.1 XONG kỹ thuật (deploy #2 live, E2E live 15/15) — **chờ ND xác nhận fix pull-to-refresh trên máy thật + nghiệm thu**. Việc kế tiếp: P03 Shared Game Platform.
 - **Đã xong:** P01 ACCEPTED; P02 scaffold + DB/migration/backup + shell 12 trang + i18n + PWA autoUpdate + repo + CI/CD + live verify.
 - **Đang làm:** không (dừng chờ nghiệm thu theo quy trình).
 - **Việc chưa làm:** P03 (wallet engine + achievements engine + progress + registry wired), P04–P10.
@@ -316,3 +345,4 @@ Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc l
 |---|---|---|
 | 0.1.0 | 2026-12-13 | Khởi tạo log; P01 khảo sát + kế hoạch — APPROVED |
 | 0.2.0 | 2026-12-13 | P02: foundation + PWA + deploy #1 — chờ nghiệm thu |
+| 0.2.1 | 2026-12-13 | P02.1: chặn pull-to-refresh theo phản hồi ND — deploy #2 |
