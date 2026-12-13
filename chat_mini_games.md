@@ -20,8 +20,8 @@
 
 | Phase | Hạng mục | Trạng thái | Kết quả |
 |---|---|---|---|
-| P01 | Project Audit & Architecture | IN PROGRESS | Báo cáo khảo sát + kiến trúc + kế hoạch — chờ duyệt |
-| P02 | App Foundation & PWA | NOT STARTED | — |
+| P01 | Project Audit & Architecture | ACCEPTED (LOG #002) | Kế hoạch 10 phase + kiến trúc được duyệt |
+| P02 | App Foundation & PWA | TESTING (LOG #003 — chờ nghiệm thu) | Deploy #1 live; unit 14/14 + E2E 14/14 PASS |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -99,6 +99,28 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 
 **Trạng thái:** IMPLEMENTED (đang thực hiện)
 
+### LOG #003 — 2026-12-13
+
+**Người gửi:** Agent
+
+**Loại tương tác:** Report — P02 hoàn thành
+
+**Nội dung gửi ND:**
+- P02 (App Foundation & PWA) hoàn thành, deploy #1 live: https://huyhoanghp.github.io/mini-games-hub/
+- Bàn giao: React 19.3.1 + TypeScript 5.9.3 (strict) + Vite 8.4.2 + Dexie 4.4.7 + Phaser 4.3.0 (đã cài, dùng ở P04) + vite-plugin-pwa 2.0.0 (autoUpdate + skipWaiting + clientsClaim).
+- **Dexie schema v1** (8 bảng: players, walletTx, achievements, gameProgress, inventory, settings, backups, meta) + seed (player, settings, skin-classic, schemaVersion) + migration framework (backup tự động `pre-migration-vN` → migrate trong transaction → rollback khi lỗi) + Backup/Restore JSON v1 có checksum SHA-256 (canonical JSON, loại `exportedAt` khỏi checksum — bài học từ Lịch Việt).
+- **Shell 12 trang** hash-router: Splash/Home/Games/Profile/Achievements/Rewards/Shop/Basketball(mode select)/LevelSelect/Gameplay/Result/Settings — các trang chưa phát triển hiển thị trạng thái thật "Mở ở Phase X", Games 02–07 disabled (không nút giả).
+- **Platform P02:** wallet earn/spend idempotent (id `kind:refId`, update balance trong transaction) · achievements defs (10 thành tích, chưa gắn engine — P03) · settings service (write-DB-first) · profile service (xp/level, bump stats).
+- **i18n VI/EN tập trung** (~110 keys), theme sáng/tối/system qua design tokens + `color-scheme`.
+- **PWA:** manifest 4 icons (2 maskable) + SW precache 9 entries + offline.html + **autoUpdate** + force-check `registration.update()` khi mở app/visibilitychange/focus/online (bài học Lịch Việt K1).
+- **Kiểm thử:** unit 14/14 PASS (DB-TEST-01..04, BK-TEST-01..07, MIG-TEST-01..03) · E2E Playwright **14/14 PASS** trên BẢN LIVE (P2-01..P2-15 — chi tiết §7) · lint 0 error (3 warning react-refresh — chấp nhận như KI) · tsc + build sạch.
+- **Deploy #1:** repo `mini-games-hub` public, run 49089077307 ✓ (build 23s + deploy 11s), live verify: HTTP 200 + 6/6 asset + E2E 14/14 trên production URL.
+- **Fix trong phiên:** (1) Dexie 4 đã bỏ `.populate()` chain → dùng `db.on('populate')`; (2) checksum backup phải loại `exportedAt` (BK-TEST-02 bắt được); (3) `SCHEMA_VERSION` thiếu export làm NaN (unit bắt được); (4) port 4173 bị chiếm bởi preview project khác → E2E dùng 4188; (5) Playwright không có browser binary → dùng `channel: 'chrome'`.
+
+**Quyết định chờ ND:** Nghiệm thu P02 (mở app live, cài PWA, đổi theme/ngôn ngữ, backup/restore) → duyệt P03.
+
+**Trạng thái:** REPORTED
+
 ## 5. Báo cáo thực hiện theo Phase
 
 ### P01 — PROJECT AUDIT & ARCHITECTURE (đang thực hiện)
@@ -174,17 +196,103 @@ docs/               8 file bàn giao theo Master Prompt §13
 
 **Kết luận P01:** Hoàn thành phần khảo sát + kế hoạch. **Trạng thái: REVIEW REQUIRED — chờ ND duyệt** (kèm 2 xác nhận: ① repo `mini-games-hub` public ② duyệt kiến trúc + 10 phase).
 
+### P02 — APP FOUNDATION & PWA (hoàn thành kỹ thuật — chờ nghiệm thu)
+
+**Mục tiêu:** Nền móng app + PWA cài được + lưu trữ bền vững + deploy pipeline.
+
+**Phạm vi:** Scaffold, tokens, i18n, DB v1 + migration + backup, shell 12 trang, platform tối thiểu, PWA autoUpdate, repo + CI/CD. Chưa gồm: platform engine đầy đủ (P03), gameplay (P04+).
+
+**Công việc đã thực hiện:**
+- Scaffold: React 19.3.1 + TypeScript 5.9.3 strict + Vite 8.4.2 + Dexie 4.4.7 + dexie-react-hooks + Phaser 4.3.0 (cài sẵn cho P04) + vite-plugin-pwa 2.0.0 (autoUpdate).
+- Base path `/mini-games-hub/` xử lý đúng GitHub Pages; hash router (chống 404 SPA).
+- Design tokens: light/dark/system (`color-scheme` + biến CSS), safe-area insets, tap target ≥ 44px, max-width 560px.
+- i18n VI/EN tập trung ~110 keys, `translate()` có params.
+- DB v1: 8 bảng + seed + migration framework (registry `migrations[]`, backup `pre-migration-vN` trước, transaction + rollback) + backup/restore file JSON checksum SHA-256 (canonical, loại exportedAt) + prune 10 bản.
+- Platform: wallet idempotent (`kind:refId`), profile xp/level/stats, settings service, achievements defs (10), skins catalog (8).
+- Shell: Splash → Home; BottomNav 5 tab (touch ≥44px, safe-area); Toast + Confirm dialogs; SW force-check.
+- PWA: manifest standalone + 4 icons (maskable) + offline.html + SW precache 9 entries.
+- CI/CD: `.github/workflows/deploy.yml` (lint → test → build → Pages), repo public `mini-games-hub`.
+
+**File đã tạo (chính):** `package.json`, `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`, `index.html`, `.gitignore` (loại `Profile_ND.md` khỏi repo), `.env.example`, `.github/workflows/deploy.yml`, `README.md`, `public/{favicon.svg, offline.html, icons/*}`, `scripts/{generate-icons.mjs, pw-phase2.cjs}`, `src/main.tsx`, `src/vite-env.d.ts`, `src/app/{AppShell,router}.tsx`, `src/app/components/{BottomNav,Toast,Confirm,ComingSoon}.tsx`, `src/app/pages/*` (12 trang), `src/db/{types,db,migrations,backup}.ts` + 3 test files, `src/i18n/{dictionaries,index}`, `src/platform/{wallet,profile,settings}`, `src/platform/achievements/defs.ts`, `src/platform/inventory/skins.ts`, `src/games/registry.ts`, `src/styles/{tokens,app}.css`.
+
+**Lỗi phát hiện & đã sửa:** Dexie 4 bỏ `.populate()` chain → `on('populate')`; checksum backup chưa loại `exportedAt` (BK-TEST-02 bắt); thiếu export `SCHEMA_VERSION` → NaN (unit bắt); E2E nhầm index seg-btn; Playwright binary → `channel: 'chrome'`.
+
+**Rủi ro:** 3 warning ESLint react-refresh (chỉ ảnh hưởng Fast Refresh dev — KI-003); PWA install trên máy thật cần ND xác nhận (KI-002).
+
+**Kết quả kiểm thử:** Xem §7. Unit 14/14 PASS · E2E 14/14 PASS trên bản LIVE.
+
+**Kết luận:** P02 hoàn thành kỹ thuật + triển khai. **Trạng thái nghiệm thu: TESTING — chờ ND.**
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 *(Ghi khi triển khai — dự kiến ADR-001 stack, ADR-002 physics thuần TS độc lập, ADR-003 hoop state machine, ADR-004 fixed timestep + determinism, ADR-005 projection 2.5D, ADR-006 swipe→launch mapping, ADR-007 React↔Phaser bridge, ADR-008 Dexie schema + DataBackend, ADR-009 registry games 02–07, ADR-010 PWA autoUpdate.)*
 
 ## 7. Báo cáo kiểm thử
 
-*(Chưa có — P02 bắt đầu.)*
+### UNIT TEST (vitest + fake-indexeddb) — 2026-12-13 — 14/14 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| DB-TEST-01 | DB v1 mở với đủ 8 bảng | PASS | `npm test` exit 0 |
+| DB-TEST-02 | Seed: player + settings + skin-classic + schemaVersion | PASS | player.level=1, coins=0 |
+| DB-TEST-03 | CRUD walletTx + gameProgress | PASS | get/put đúng |
+| DB-TEST-04 | Reopen DB (instance mới) không mất dữ liệu | PASS | name 'Hoàng' giữ nguyên |
+| BK-TEST-01 | Backup đúng format + checksum khớp | PASS | verifyChecksum=true |
+| BK-TEST-02 | canonicalJson bất biến thứ tự key (loại exportedAt) | PASS | 2 lần backup cùng checksum |
+| BK-TEST-03 | Checksum phát hiện file bị sửa | PASS | tamper → false |
+| BK-TEST-04 | Validate từ chối JSON sai/kind lạ/thiếu checksum | PASS | 3 case throw BackupValidationError |
+| BK-TEST-05 | Restore round-trip giữ nguyên dữ liệu | PASS | name+coins+tx khớp |
+| BK-TEST-06 | Restore lỗi validate không ghi nửa vời | PASS | dữ liệu nguyên vẹn |
+| BK-TEST-07 | persistBackup ghi history + prune 10 | PASS | 13 lần → còn 10 |
+| MIG-TEST-01 | Migration OK: backup trước + migrate sau | PASS | backup payload chứa dữ liệu TRƯỚC |
+| MIG-TEST-02 | Migration lỗi → rollback + dữ liệu nguyên vẹn | PASS | version về 1, name giữ nguyên |
+| MIG-TEST-03 | Nhiều migration chạy đúng thứ tự | PASS | v2 rồi v3, meta m2+m3 |
+
+### E2E P02 (Playwright Chromium, 390×844, chạy trên BẢN LIVE) — 2026-12-13 — 14/14 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| P2-01 | Trang chính tải tại github.io | PASS | title "Mini Games Hub" |
+| P2-02 | Player seed + hero | PASS | "Xin chào, Player 🏀" |
+| P2-03 | Bottom nav 5 tab | PASS | count=5 |
+| P2-04 | Điều hướng 5 tab (chạy trong P2-05..09) | PASS | không lỗi |
+| P2-05 | Games: 1 active + 6 coming-soon (không nút giả) | PASS | active=1 disabled=6 |
+| P2-06 | Basketball hub: 3 chế độ | PASS | modes=3 |
+| P2-07 | Shop: classic owned duy nhất | PASS | ownedChips=1 |
+| P2-08 | Theme dark real-time | PASS | data-theme=dark |
+| P2-09 | i18n VI→EN real-time | PASS | nav "Home" |
+| P2-10 | Settings bền qua reload (EN + dark) | PASS | Home/dark |
+| P2-11 | Service Worker active | PASS | reg.active |
+| P2-12 | IndexedDB tạo (Dexie v1 = internal 10) | PASS | version=10 |
+| P2-13 | Manifest hợp lệ (4 icons, standalone) | PASS | JSON manifest |
+| P2-14 | Offline: app render từ SW cache | PASS | setOffline → nav=5 |
+| P2-15 | 0 console error | PASS | listener rỗng |
+
+Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc live).
 
 ## 8. Nhật ký triển khai GitHub
 
-*(Chưa có — tạo repo sau khi ND duyệt P01.)*
+**Repository:** https://github.com/huyhoanghp/mini-games-hub (PUBLIC — ND duyệt LOG #002)
+**Branch:** `main` · **Workflow:** `.github/workflows/deploy.yml` (push main + manual; permissions tối thiểu)
+**GitHub Pages:** build_type=workflow, HTTPS enforced — **https://huyhoanghp.github.io/mini-games-hub/**
+
+### Deploy #1 — 2026-12-13 (P02)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `feat(P02): app foundation - React 19 + Vite 8 + Dexie + PWA autoUpdate, 12 trang shell, i18n VI/EN, backup/restore, deploy pipeline` |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49089077307 — ✓ (build 23s + deploy 11s) |
+| URL | https://huyhoanghp.github.io/mini-games-hub/ — HTTP 200 |
+| Assets | manifest ✓ sw.js ✓ icon-192/512 ✓ offline.html ✓ favicon ✓ (đều 200) |
+| Secret scan trước push | ✓ sạch (match duy nhất = dòng mô tả quy tắc trong Profile_ND.md — đã exclude khỏi repo) |
+| Live E2E | 14/14 PASS trên production URL |
+| Rollback | `git revert` + re-push, hoặc re-run workflow commit cũ |
+
+### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
+
+| Version | Phase | Deploy # | Ngày | Xác minh live |
+|---|---|---|---|---|
+| 0.2.0 | P02 | #1 | 2026-12-13 | E2E 14/14 + 6/6 asset 200 |
 
 ## 9. Known Issues
 
@@ -195,14 +303,16 @@ docs/               8 file bàn giao theo Master Prompt §13
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** P01 — đã trình kế hoạch, chờ ND duyệt.
-- **Đã xong:** khảo sát môi trường; xác minh dependency; tạo `chat_mini_games.md`; kế hoạch 10 phase + kiến trúc + rủi ro + kế hoạch kiểm thử.
-- **Đang làm:** không (dừng theo quy trình).
-- **Chưa làm:** toàn bộ P02–P10 (chưa scaffold, chưa tạo repo).
-- **Quyết định chờ ND:** ① Duyệt kiến trúc + kế hoạch 10 phase ② Repo `mini-games-hub` public ③ (tùy chọn) điều chỉnh bất kỳ mục nào trước khi scaffold.
+- **Phase hiện tại:** P02 XONG kỹ thuật (deploy #1 live, unit 14/14 + E2E live 14/14) — **chờ ND nghiệm thu**. Việc kế tiếp: P03 Shared Game Platform.
+- **Đã xong:** P01 ACCEPTED; P02 scaffold + DB/migration/backup + shell 12 trang + i18n + PWA autoUpdate + repo + CI/CD + live verify.
+- **Đang làm:** không (dừng chờ nghiệm thu theo quy trình).
+- **Việc chưa làm:** P03 (wallet engine + achievements engine + progress + registry wired), P04–P10.
+- **Lỗi tồn tại:** không; 3 warning eslint react-refresh (KI-003); PWA install máy thật chờ ND (KI-002).
+- **Quyết định chờ ND:** nghiệm thu P02 → duyệt P03.
 
 ## 11. Lịch sử phiên bản
 
 | Version | Ngày | Thay đổi |
 |---|---|---|
-| 0.1.0 | 2026-12-13 | Khởi tạo log; P01 khảo sát + kế hoạch — chờ duyệt |
+| 0.1.0 | 2026-12-13 | Khởi tạo log; P01 khảo sát + kế hoạch — APPROVED |
+| 0.2.0 | 2026-12-13 | P02: foundation + PWA + deploy #1 — chờ nghiệm thu |
