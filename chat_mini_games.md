@@ -24,6 +24,7 @@
 | P02 | App Foundation & PWA | ACCEPTED (LOG #004 fix + nghiệm thu) | Deploy #1–#2 live; unit 14/14 + E2E 15/15 |
 | P02.1 | Fix pull-to-refresh (phản hồi ND) | ACCEPTED (LOG #004) | overscroll-behavior none — E2E 15/15 |
 | P03 | Shared Game Platform | TESTING (LOG #005 — chờ nghiệm thu) | Deploy #3 live; unit 31/31 + E2E 12/12 |
+| P03.1 | Thông báo cập nhật phiên bản mới (phản hồi ND) | TESTING (LOG #006 — chờ ND kiểm tra) | Deploy #4 live; E2E 14/14 + regression 15/15 |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -174,6 +175,35 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 **Ý nghĩa với lỗi #3 của ND:** tính liên kết đã có bằng chứng — 1 lượt chơi cập nhật ĐỒNG THỜI wallet + thành tích + stats + progress + XP/level, hiển thị đúng trên 4 trang, bền sau reload, không cộng dồn khi replay.
 
 **Trạng thái:** REPORTED — chờ ND nghiệm thu P03 → duyệt P04 (Basketball core + Gameplay Test Lab).
+
+### LOG #006 — 2026-12-13
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Bug report + yêu cầu tính năng
+
+**Nội dung ND:** Trên điện thoại, app vẫn đang chạy phiên bản 0.2.1. Yêu cầu: **khi có phiên bản mới phải thông báo trên điện thoại để ND click cập nhật**.
+
+**Xử lý của Agent — P03.1 Update Prompt (v0.3.1, deploy #4):**
+
+| Hạng mục | Nội dung |
+|---|---|
+| Nguyên nhân ND thấy 0.2.1 | SW mode autoUpdate cũ: SW mới tự cài + activate ngầm nhưng trang đang chạy vẫn là bản cũ đến khi tắt/mở lại — không có thông báo nào |
+| `vite.config.ts` | Đổi `registerType: 'prompt'`, bỏ `skipWaiting`/`clientsClaim` → SW mới **chờ** ở trạng thái waiting; `injectRegister: null` (đăng ký thủ công) |
+| `UpdatePrompt.tsx` (mới) | `registerSW({ onNeedRefresh })` → khi có bản mới hiện **banner nổi trên BottomNav**: "Phiên bản mới đã sẵn sàng!" + nút **[Cập nhật ngay]** + nút đóng (✕); bấm cập nhật → gửi SKIP_WAITING → SW mới nhận quyền → tự reload vào bản mới. i18n VI/EN (`update.*`) |
+| Kiểm tra update chủ động | `useSwUpdateGuard` giữ nguyên: gọi `reg.update()` lúc mở app + khi focus/visible/online |
+| E2E bổ sung | P3-13: Settings hiển thị đúng version khớp package.json · P3-14: banner KHÔNG hiển thị khi chưa có bản mới |
+
+**Kiểm thử:** Unit 31/31 · E2E P03 **14/14 PASS trên LIVE** (thêm P3-13/14) · Regression P02 15/15 PASS · Lint + build sạch · SW generate đúng cơ chế prompt (lắng nghe SKIP_WAITING, không auto-activate).
+
+**Deploy #4:** run 49092061415 ✓ — live bundle `index-CVyUtJXh.js`.
+
+**Lưu ý chuyển tiếp một lần (do máy ND đang chạy 0.2.1 — bản cũ KHÔNG có banner):**
+1. Mở app → (ngầm SW 0.3.1 được tải, chờ) → màn hình vẫn hiện 0.2.1 → **tắt hẳn app** (xóa khỏi đa nhiệm)
+2. Mở lại → chạy 0.3.1 → xác nhận ở Cài đặt → Giới thiệu: **Phiên bản 0.3.1**
+3. Từ phiên bản này trở đi: mỗi lần có bản mới, banner "Phiên bản mới đã sẵn sàng! [Cập nhật ngay]" sẽ tự hiện ngay trong app → ND bấm 1 cái là xong, không cần tắt/mở lại.
+
+**Trạng thái:** REPORTED — chờ ND kiểm tra trên điện thoại (2 bước chuyển tiếp một lần ở trên), sau đó nghiệm thu P03 + P03.1 → duyệt P04.
 
 ## 5. Báo cáo thực hiện theo Phase
 
@@ -424,6 +454,16 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | Live E2E | P03 12/12 PASS + regression P02 15/15 PASS |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #4 — 2026-12-13 (P03.1 — thông báo cập nhật phiên bản mới theo phản hồi ND, v0.3.1)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `a659253` — feat(P03.1): thông báo cập nhật phiên bản mới - banner 'Cập nhật ngay' + SW prompt mode (SKIP_WAITING) |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49092061415 — ✓ |
+| URL | HTTP 200 · bundle `index-CVyUtJXh.js` |
+| Live E2E | P03 14/14 PASS + regression P02 15/15 PASS |
+| Secret scan trước push | ✓ sạch |
+
 ### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
 
 | Version | Phase | Deploy # | Ngày | Xác minh live |
@@ -431,6 +471,7 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.2.0 | P02 | #1 | 2026-12-13 | E2E 14/14 + 6/6 asset 200 |
 | 0.2.1 | P02.1 (fix pull-to-refresh) | #2 | 2026-12-13 | E2E 15/15 — bundle DX2_xuH3 |
 | 0.3.0 | P03 (Shared Game Platform) | #3 | 2026-12-13 | Unit 31/31 + E2E 27/27 live — commit eb0bbfd |
+| 0.3.1 | P03.1 (thông báo cập nhật phiên bản mới) | #4 | 2026-12-13 | E2E live 14/14 + 15/15 — bundle CVyUtJXh |
 
 ## 9. Known Issues
 
@@ -442,12 +483,12 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** P03 XONG kỹ thuật (deploy #3 live, unit 31/31 + E2E live 27/27) — **chờ ND nghiệm thu P03**. Việc kế tiếp: P04 Basketball core + Gameplay Test Lab.
-- **Đã xong:** P01 ACCEPTED; P02 ACCEPTED (v0.2.1); P03 platform dùng chung: event bus, session lifecycle, achievements engine, progress, inventory, debug bridge `__mgh`, GameModule interface.
+- **Phase hiện tại:** P03 + P03.1 XONG kỹ thuật (deploy #4 live, E2E live 29/29) — **chờ ND kiểm tra cơ chế cập nhật trên điện thoại (chuyển tiếp một lần 0.2.1→0.3.1: mở → tắt hẳn → mở lại → Settings hiện 0.3.1; từ giờ có bản mới sẽ có banner "Cập nhật ngay") + nghiệm thu P03**. Việc kế tiếp: P04 Basketball core + Gameplay Test Lab.
+- **Đã xong:** P01 ACCEPTED; P02 ACCEPTED (v0.2.1); P03 platform dùng chung (event bus, session, achievements, progress, inventory, bridge `__mgh`, GameModule interface); P03.1 Update Prompt (SW prompt mode + banner cập nhật).
 - **Đang làm:** không (dừng chờ nghiệm thu theo quy trình).
 - **Việc chưa làm:** P04 (Phaser scene + SwipeInput + physics thuần + hoop state machine + Test Lab v1), P05–P10.
 - **Lỗi tồn tại:** không; KI-001 (TS7), KI-002 (cần máy thật), KI-003 (3 warning react-refresh).
-- **Quyết định chờ ND:** nghiệm thu P03 → duyệt P04.
+- **Quyết định chờ ND:** xác nhận banner cập nhật hoạt động trên máy thật + nghiệm thu P03 → duyệt P04.
 
 ## 11. Lịch sử phiên bản
 
@@ -457,3 +498,4 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.2.0 | 2026-12-13 | P02: foundation + PWA + deploy #1 — chờ nghiệm thu |
 | 0.2.1 | 2026-12-13 | P02.1: chặn pull-to-refresh theo phản hồi ND — deploy #2 |
 | 0.3.0 | 2026-12-13 | P03: Shared Game Platform (bus + session + achievements + progress + bridge) — deploy #3, chờ nghiệm thu |
+| 0.3.1 | 2026-12-13 | P03.1: thông báo cập nhật phiên bản mới (banner + Cập nhật ngay, SW prompt) — deploy #4, chờ ND kiểm tra máy thật |
