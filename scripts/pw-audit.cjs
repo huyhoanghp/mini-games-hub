@@ -3,7 +3,7 @@ const fs = require('fs')
 const path = require('path')
 
 const BASE = process.env.BASE_URL || 'https://huyhoanghp.github.io/mini-games-hub/'
-const OUT = path.join(__dirname, '..', 'docs', 'audit-screenshots')
+const OUT = process.env.AUDIT_DIR ? path.resolve(process.env.AUDIT_DIR) : path.join(__dirname, '..', 'docs', 'audit-screenshots')
 
 async function snap(page, name) {
   await page.screenshot({ path: path.join(OUT, `${name}.jpeg`), type: 'jpeg', quality: 80 })

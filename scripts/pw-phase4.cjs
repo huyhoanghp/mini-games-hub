@@ -125,8 +125,23 @@ async function main() {
   }
   record('P4-05', 'Nav lặp 3 lần — canvas mỗi lần 1, không lỗi destroy', true, 'done')
 
-  // P4-06: 0 console error toàn bộ phiên
-  record('P4-06', '0 console error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
+  // P4-07: FPS đo thật qua debug bridge (mục tiêu ≥ 50 local)
+  await page.goto(`${BASE}#/basketball/play/endless`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="game-host"] canvas', { timeout: 15000 })
+  await page.waitForTimeout(1200)
+  const fps = await page.evaluate(() => window.__mgh.fps())
+  record('P4-07', 'FPS ≥ 50 khi chơi (local measure)', fps >= 50, `fps=${fps}`)
+
+  // P4-08: Pause overlay hoạt động
+  await page.locator('[data-testid="btn-pause"]').click()
+  const overlayShown = await page.locator('[data-testid="pause-overlay"]').count()
+  await page.locator('[data-testid="btn-resume"]').click()
+  await page.waitForTimeout(300)
+  const overlayClosed = await page.locator('[data-testid="pause-overlay"]').count()
+  record('P4-08', 'Pause → overlay → resume', overlayShown === 1 && overlayClosed === 0, `shown=${overlayShown} closed=${overlayClosed === 0}`)
+
+  // P4-09: 0 console error toàn bộ phiên
+  record('P4-09', '0 console error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
 
   await browser.close()
   const passed = results.filter((r) => r.ok).length

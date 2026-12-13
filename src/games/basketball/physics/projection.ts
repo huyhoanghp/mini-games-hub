@@ -17,12 +17,13 @@ export function ppm(pr: ProjectionParams): number {
 }
 
 export function project(p: Vec3, pr: ProjectionParams): ScreenPoint {
-  const f = pr.f ?? 6
+  const f = pr.f ?? 12
   const s = f / (f + Math.max(p.z, 0))
-  const groundY = pr.height * 0.86
+  const groundY = pr.height * 0.9
+  const ppmY = pr.height / 5.2
   return {
     x: pr.width / 2 + p.x * ppm(pr) * s,
-    y: groundY - p.y * ppm(pr) * s,
+    y: groundY - p.y * ppmY * s,
     scale: s
   }
 }

@@ -28,25 +28,35 @@ export function createBasketballInstance(
     onStats: (stats) => callbacks.onStats?.(stats)
   }
 
+  const scene = new GameplayScene(sceneData)
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: params.container,
     width,
     height,
-    backgroundColor: '#101a33',
+    backgroundColor: '#0e1630',
     scale: {
-      mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH
+      mode: Phaser.Scale.NONE,
+      autoCenter: Phaser.Scale.NO_CENTER
     },
-    scene: [new GameplayScene(sceneData)]
+    scene: [scene]
   })
+
+  const onResize = () => {
+    const r = params.container.getBoundingClientRect()
+    scene.applyViewport(Math.max(r.width, 240), Math.max(r.height, 320))
+  }
+  window.addEventListener('resize', onResize)
 
   return {
     destroy: () => {
+      window.removeEventListener('resize', onResize)
       return new Promise<void>((resolve) => {
         game.destroy(true)
         resolve()
       })
-    }
+    },
+    pause: () => scene.pauseGame(),
+    resume: () => scene.resumeGame()
   }
 }

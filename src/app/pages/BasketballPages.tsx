@@ -63,17 +63,18 @@ export function LevelSelectPage({ mode }: { mode: string }) {
 export function GameplayPage({ mode, levelParam }: { mode: string; levelParam?: string }) {
   const { t } = useI18n()
   const hostRef = useRef<HTMLDivElement>(null)
+  const instanceRef = useRef<{ destroy: () => Promise<void> | void; pause?: () => void; resume?: () => void } | null>(null)
   const [stats, setStats] = useState({ score: 0, shots: 0, made: 0 })
+  const [paused, setPaused] = useState(false)
   const playable = mode === 'endless'
 
   useEffect(() => {
     if (!playable) return
     let cancelled = false
-    let instance: { destroy: () => Promise<void> | void } | null = null
     void import('../../games/basketball/BasketballGame').then(
       ({ createBasketballInstance }) => {
         if (cancelled || !hostRef.current) return
-        instance = createBasketballInstance(
+        instanceRef.current = createBasketballInstance(
           {
             mode,
             level: levelParam ? Number(levelParam) : null,
@@ -90,10 +91,17 @@ export function GameplayPage({ mode, levelParam }: { mode: string; levelParam?: 
     )
     return () => {
       cancelled = true
-      void instance?.destroy()
+      void instanceRef.current?.destroy()
+      instanceRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playable, mode, levelParam])
+
+  const togglePause = (next: boolean) => {
+    setPaused(next)
+    if (next) instanceRef.current?.pause?.()
+    else instanceRef.current?.resume?.()
+  }
 
   if (!playable) {
     return (
@@ -107,7 +115,7 @@ export function GameplayPage({ mode, levelParam }: { mode: string; levelParam?: 
   }
 
   return (
-    <>
+    <div className="gamepage">
       <div className="game-host" data-testid="game-host">
         <div className="game-hud" data-testid="game-hud">
           <span className="game-hud-item">
@@ -119,11 +127,33 @@ export function GameplayPage({ mode, levelParam }: { mode: string; levelParam?: 
           <span className="game-hud-item">
             {t('gameplay.hud.made')} <b data-testid="hud-made">{stats.made}</b>
           </span>
+          <button
+            type="button"
+            className="game-pause-btn"
+            data-testid="btn-pause"
+            aria-label={t('gameplay.pause')}
+            onClick={() => togglePause(true)}
+          >
+            ⏸
+          </button>
         </div>
         <div ref={hostRef} className="game-canvas-host" />
+        {paused && (
+          <div className="game-pause-overlay" data-testid="pause-overlay">
+            <div className="game-pause-card">
+              <div className="game-pause-title">{t('gameplay.paused')}</div>
+              <button className="btn btn-primary btn-block" data-testid="btn-resume" onClick={() => togglePause(false)}>
+                ▶ {t('gameplay.resume')}
+              </button>
+              <button className="btn btn-block" onClick={() => navigate('/basketball')}>
+                {t('gameplay.exit')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-      <p className="section-note">{t('gameplay.hint')}</p>
-    </>
+      <p className="section-note game-hint">{t('gameplay.hint')}</p>
+    </div>
   )
 }
 

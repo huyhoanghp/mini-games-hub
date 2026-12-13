@@ -20,6 +20,7 @@ export interface MghBridge {
   achievementOverview(): Promise<unknown>
   saveProgress(gameId: string, slot: string, data: unknown): Promise<void>
   loadProgress(gameId: string, slot: string): Promise<unknown>
+  fps(): Promise<number>
 }
 
 export function installDebugBridge(): void {
@@ -34,7 +35,18 @@ export function installDebugBridge(): void {
     evaluateAchievements,
     achievementOverview: getAchievementOverview,
     saveProgress,
-    loadProgress
+    loadProgress,
+    fps: () =>
+      new Promise<number>((resolve) => {
+        let n = 0
+        const t0 = performance.now()
+        const tick = () => {
+          n++
+          if (n >= 60) resolve(Math.round(n / ((performance.now() - t0) / 1000)))
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
   }
   window.__mgh = bridge
 }

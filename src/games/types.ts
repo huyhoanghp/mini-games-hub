@@ -6,6 +6,8 @@ export interface GameLaunchParams {
 
 export interface GameInstance {
   destroy(): Promise<void> | void
+  pause?(): void
+  resume?(): void
 }
 
 export interface GameModule {
