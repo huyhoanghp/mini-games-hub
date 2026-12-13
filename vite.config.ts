@@ -10,7 +10,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: null,
       includeAssets: ['favicon.svg', 'offline.html'],
       manifest: {
         name: 'Mini Games Hub',
@@ -33,8 +34,6 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
-        skipWaiting: true,
-        clientsClaim: true,
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024
       }
     })

@@ -118,7 +118,11 @@ const vi = {
   'basketball.statusNote': 'Gameplay đang được xây dựng ở Phase 4–6. Trang này sẽ mở khi game hoàn thành.',
   'levels.title': 'Chọn màn',
   'result.title': 'Kết quả',
-  'result.empty': 'Chưa có kết quả lượt chơi nào.'
+  'result.empty': 'Chưa có kết quả lượt chơi nào.',
+  'update.title': 'Phiên bản mới đã sẵn sàng!',
+  'update.body': 'Nhấn cập nhật để nhận phiên bản mới nhất.',
+  'update.action': 'Cập nhật ngay',
+  'update.close': 'Đóng'
 } as const
 
 export type Dict = Record<keyof typeof vi, string>
@@ -244,7 +248,11 @@ const en: Dict = {
   'basketball.statusNote': 'Gameplay is being built in Phases 4–6. This page opens when the game is ready.',
   'levels.title': 'Select level',
   'result.title': 'Result',
-  'result.empty': 'No game result yet.'
+  'result.empty': 'No game result yet.',
+  'update.title': 'New version available!',
+  'update.body': 'Tap update to get the latest version.',
+  'update.action': 'Update now',
+  'update.close': 'Close'
 }
 
 export const dictionaries: Record<Lang, Dict> = { vi, en }

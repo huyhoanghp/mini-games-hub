@@ -452,3 +452,66 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-1);
 }
+
+.update-banner {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(var(--nav-h) + var(--space-4) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--bg-card);
+  color: var(--text-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow);
+  padding: var(--space-3) var(--space-4);
+  z-index: 95;
+  animation: update-in 0.25s ease-out;
+}
+
+@keyframes update-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.update-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.update-text strong {
+  font-size: var(--fs-2);
+}
+
+.update-text span {
+  font-size: var(--fs-1);
+  color: var(--text-2);
+}
+
+.update-cta {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.update-close {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--text-2);
+  font-size: 16px;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  margin-right: calc(-1 * var(--space-2));
+}

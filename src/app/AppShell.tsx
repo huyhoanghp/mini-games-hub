@@ -4,6 +4,7 @@ import { I18nProvider, useI18n } from '../i18n'
 import { ToastProvider } from './components/Toast'
 import { ConfirmProvider } from './components/Confirm'
 import { BottomNav } from './components/BottomNav'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { openAndMigrate, db } from '../db/db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { AppTheme } from '../db/types'
@@ -119,6 +120,7 @@ function Shell() {
       <main className="page">
         <Router path={path} />
       </main>
+      <UpdatePrompt />
       <BottomNav />
     </div>
   )

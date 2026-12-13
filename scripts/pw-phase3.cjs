@@ -157,8 +157,24 @@ async function main() {
   const disabledTiles = await page.locator('.tile[disabled]').count()
   record('P3-11', 'Games 02–07 coming-soon', disabledTiles === 6, `disabled=${disabledTiles}`)
 
-  // P3-12: 0 console error
-  record('P3-12', '0 console error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
+  // P3-13: Settings hiển thị đúng phiên bản app (khớp package.json)
+  const pkgVersion = require('../package.json').version
+  await page.goto(`${BASE}#/settings`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(500)
+  const versionText = await page.locator('[data-testid="app-version"]').textContent()
+  record(
+    'P3-13',
+    'Settings hiển thị version ' + pkgVersion,
+    (versionText || '').includes(pkgVersion),
+    (versionText || '').trim()
+  )
+
+  // P3-14: chưa có bản mới → banner cập nhật KHÔNG hiển thị
+  const bannerCount = await page.locator('[data-testid="update-banner"]').count()
+  record('P3-14', 'Không có banner cập nhật khi chưa có bản mới', bannerCount === 0, `count=${bannerCount}`)
+
+  // P3-15: 0 console error
+  record('P3-15', '0 console error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
 
   await browser.close()
   const passed = results.filter((r) => r.ok).length
