@@ -28,6 +28,7 @@
 | P04 | Basketball core (physics + hoop + Test Lab) | ACCEPTED như nền kỹ thuật; nâng cấp theo track Q (LOG #009) | Deploy #5 live; unit 58/58 + E2E 6/6 |
 | Q00 | Quality audit + kế hoạch Q01–Q06 | REVIEW REQUIRED (LOG #009 — chờ ND duyệt) | docs/QUALITY_AUDIT.md + 15 ảnh production |
 | Q01 | Visual redesign + vertical slice (arena render, net verlet, audio, pause, FPS) | TESTED — deploy #6 live v0.5.0 (LOG #010) | Unit 58/58 + E2E live 37/37 + 30 ảnh before/after |
+| Q01.1 | Pass-through hoop fix (targeted — LOG #011) | TESTED — deploy #7 live v0.5.1 | Unit 70/70 + E2E live 37/37 + filmstrip swish/rim-make + TEST_REPORT.md |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -309,6 +310,28 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 7. **Bằng chứng S1–S3**: 15 ảnh after-Q01 local + 15 ảnh after-Q01-live trong `docs/audit-screenshots/`; FPS=60; audio synth (cần thiết bị thật kiểm cuối — KI-002).
 
 **Trạng thái: TESTED + REVIEW REQUIRED — chờ ND xem ảnh production v0.5.0 + chơi thử (âm thanh/FX/cảm ứng) → ACCEPTED Q01.**
+
+### LOG #011 — 2026-12-13
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Chỉ đạo — TARGETED FIX (Q01.1): bóng xuyên rổ & lưới chân thực
+
+**Nội dung ND:** Đánh giá trải nghiệm tổng thể tốt hơn, cơ chế vuốt ổn; nhưng **bóng đi vào rổ chưa chân thực** — chuyển động bóng+lưới khi ghi điểm chưa tạo cảm giác xuyên qua. Yêu cầu sửa tập trung: (A) bóng freeze sau khi điểm — phải bỏ; (B) net nâng cấp tương tác theo không gian; (C) occlusion theo vị trí bóng; (D) mở rộng ShotResolution với dữ liệu cắt plane thật; state machine READY→AIMING→FLYING→SCORED→PASSING_THROUGH_NET→FALLING_BELOW_HOOP→SETTLING→READY; lab T01–T10; 8 tiêu chí quan sát §10; giữ nguyên mọi thứ đang tốt.
+
+**Xử lý của Agent (hoàn thành, deploy #7 v0.5.1):**
+
+1. **Audit xác nhận đủ 4 issue** (bóng đóng băng 760ms rồi teleport; net 2D screen-space heuristic; net depth 3.1 phủ cả bóng lẫn rim-front; ShotResolution thiếu plane data).
+2. **ISSUE D:** `ShotResolution.plane` = `{point, vel, time, offsetRatio, sideX}` nội suy chính xác giao plane vành từ bước 240Hz (hoop.ts) — hiệu ứng dùng dữ liệu physics thật.
+3. **ISSUE A:** state machine mới — physics chạy liên tục sau khi ghi điểm; SCORED → bóng tiếp tục xuyên lưới → FALLING (nảy sàn thật) → SETTLING (fade mềm, không teleport); scoring 1 lần duy nhất (resolver guard).
+4. **ISSUE B:** net verlet **2.5D world-space** 8×5 (row0 ghim ellipse vành, links dọc/chéo/ngang, gravity 6.5, damping 0.962, 3 iterations); tương tác = push-out mặt cầu + drag theo simVel (one-way — không đổi quỹ đạo).
+5. **ISSUE C:** net tách **2 mesh back (2.2) / front (2.8)** theo z so với bóng: bg→board→rim-back→net-back→**ball**→net-front→rim-front.
+6. **Audio/FX:** thêm `netExit` (thoát đáy lưới) + `crowd` (cheer nhẹ); confetti chỉ cho PERFECT (10 hạt); bỏ shake khi swish; rim spark 3 hạt.
+7. **Lab T01–T10 + 2 bất biến** — 12 test mới PASS; **unit+lab 70/70** (58 cũ KHÔNG ĐỔI); E2E local 37/37 (P4-04 nới chờ 2300ms đúng nhịp settle).
+8. **Bằng chứng hình ảnh:** `scripts/pw-capture-pass.cjs` quay 18 frame/cú (CDP, 115ms/frame) — **swish-1 (PERFECT +3)** và **rim-make-3 (made +2 sau chạm vành)** đạt 8/8 tiêu chí §10; filmstrip `docs/pass-through-frames/*-filmstrip.jpeg`.
+9. **Deploy #7** run 49102445603 ✓ → **E2E live 37/37**; 15 ảnh `after-pass-through`; FPS 60; auto-quality <45fps.
+
+**Trạng thái: TESTED + REVIEW REQUIRED — chờ ND chơi thử v0.5.1 (cảm ứng + âm) → ACCEPTED Q01.1.**
 
 ## 5. Báo cáo thực hiện theo Phase
 
@@ -625,6 +648,17 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | Bằng chứng | 15 ảnh `after-q01` (preview) + 15 ảnh `after-q01-live` (production) |
 | Secret scan trước push | ✓ sạch |
 
+### Deploy #7 — 2026-12-13 (Q01.1 — Pass-through hoop fix, v0.5.1)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `ff2a1b8` — fix(Q01.1): pass-through hoop (state machine mới, net 3D, plane data, T01–T10) |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49102445603 — ✓ |
+| URL | HTTP 200 |
+| Live E2E | P04 8/8 + P03 14/14 + P02 15/15 = **37/37** |
+| Bằng chứng | Filmstrip swish/rim-make + TEST_REPORT.md + 15 ảnh after-pass-through |
+| Secret scan trước push | ✓ sạch |
+
 ### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
 
 | Version | Phase | Deploy # | Ngày | Xác minh live |
@@ -635,6 +669,7 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.3.1 | P03.1 (thông báo cập nhật phiên bản mới) | #4 | 2026-12-13 | E2E live 14/14 + 15/15 — bundle CVyUtJXh |
 | 0.4.0 | P04 (Basketball core + Test Lab) | #5 | 2026-12-13 | Unit 58/58 + E2E live 35/35 — commit ca42531 |
 | 0.5.0 | Q01 (Visual redesign + vertical slice) | #6 | 2026-12-13 | Unit 58/58 + E2E live 37/37 — commit 67d05e6 |
+| 0.5.1 | Q01.1 (Pass-through hoop fix) | #7 | 2026-12-13 | Unit 70/70 + E2E live 37/37 — commit ff2a1b8 |
 
 ## 9. Known Issues
 
@@ -649,11 +684,11 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** **Q01 Visual redesign + vertical slice XONG — deploy #6 live v0.5.0 (commit 67d05e6)** — TESTED, chờ ND xem ảnh + chơi thử → ACCEPTED. Tiếp theo: Q02 game feel (chạm-bóng-cầm-vuốt-thả theo D-22, hướng vuốt quyết định hướng bóng, computeLaunch v2 + recalibrate lab + canonical E2E).
-- **Đã xong (giữ nguyên):** P01–P04 nền kỹ thuật (PWA, DB/backup, platform dùng chung, physics 240Hz, hoop machine, Test Lab, 3 suite E2E — unit 58/58, E2E live 37/37); Q00 audit; Q01 render/audio/pause/asset pipeline.
+- **Phase hiện tại:** **Q01.1 Pass-through hoop fix XONG — deploy #7 live v0.5.1 (commit ff2a1b8)** — TESTED, chờ ND chơi thử → ACCEPTED. Tiếp theo: Q02 game feel (chạm-bóng-cầm-vuốt-thả theo D-22, hướng vuốt quyết định hướng bóng, computeLaunch v2 + recalibrate lab + canonical E2E).
+- **Đã xong (giữ nguyên):** P01–P04 nền kỹ thuật; Q00 audit; Q01 render/audio/pause/asset pipeline; Q01.1 pass-through (state machine 6 trạng thái, net 2.5D, plane data, T01–T10 — unit 70/70).
 - **Kế hoạch:** Q02 game feel/input → Q03 3 chế độ + 20 màn + result/rewards → Q04 audio/FX/shop/skins hoàn thiện → Q05 final QA → Q06 release. Chi tiết: audit §8.
 - **Lỗi tồn tại:** KI-001, KI-002, KI-003, KI-006 (đã fix KI-004, KI-005 trong Q01).
-- **Quyết định chờ ND:** nghiệm thu Q01 (ảnh after-q01-live + chơi thử production) → duyệt Q02.
+- **Quyết định chờ ND:** nghiệm thu Q01.1 (filmstrip + chơi thử production) → duyệt Q02.
 
 ## 11. Lịch sử phiên bản
 
@@ -666,3 +701,4 @@ Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 ho�
 | 0.3.1 | 2026-12-13 | P03.1: thông báo cập nhật phiên bản mới (banner + Cập nhật ngay, SW prompt) — deploy #4, chờ ND kiểm tra máy thật |
 | 0.4.0 | 2026-12-13 | P04: Basketball core — physics thuần + hoop machine + swipe + Test Lab v1 — deploy #5, chờ nghiệm thu |
 | 0.5.0 | 2026-12-13 | Q01: Visual redesign + vertical slice — arena render tự thiết kế, net verlet, audio synth, pause, full-width tablet — deploy #6, chờ nghiệm thu |
+| 0.5.1 | 2026-12-13 | Q01.1: Pass-through hoop fix — state machine mới (không freeze), net 2.5D + occlusion 2 mesh, plane data, lab T01–T10 — deploy #7, chờ nghiệm thu |

@@ -11,7 +11,7 @@ cài lên màn hình chính. **Game 01 — Basketball** đang được xây dự
 
 ## Tiến độ
 
-**Production:** v0.5.0 · commit `67d05e6` · deploy #6 (xem [chat_mini_games.md](./chat_mini_games.md) §8)
+**Production:** v0.5.1 · commit `ff2a1b8` · deploy #7 (xem [chat_mini_games.md](./chat_mini_games.md) §8)
 
 ### Track chất lượng Q00–Q06 (chỉ đạo ND 2026-12-13 — xem [docs/QUALITY_AUDIT.md](./docs/QUALITY_AUDIT.md))
 
