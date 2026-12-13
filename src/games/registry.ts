@@ -18,7 +18,7 @@ export const GAMES: GameMeta[] = [
     nameFallback: 'Basketball',
     icon: '🏀',
     color: '#f97316',
-    version: '0.1.0',
+    version: '0.4.0',
     status: 'active',
     hubPath: '/basketball',
     descKey: 'basketball.sub',

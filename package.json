@@ -1,7 +1,7 @@
 {
   "name": "mini-games-hub",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,6 +27,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
     "playwright": "^1.66.0",
     "sharp": "^0.35.6",
     "typescript": "~5.9.3",

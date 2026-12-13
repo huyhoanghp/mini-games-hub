@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n'
+import { navigate } from '../router'
 
 const MODES = [
-  { id: 'campaign', icon: '🗺️', titleKey: 'basketball.mode.campaign', descKey: 'basketball.mode.campaignDesc', phase: 'P06' },
-  { id: 'time-attack', icon: '⏱️', titleKey: 'basketball.mode.timeAttack', descKey: 'basketball.mode.timeAttackDesc', phase: 'P06' },
-  { id: 'endless', icon: '♾️', titleKey: 'basketball.mode.endless', descKey: 'basketball.mode.endlessDesc', phase: 'P06' }
+  { id: 'campaign', icon: '🗺️', titleKey: 'basketball.mode.campaign', descKey: 'basketball.mode.campaignDesc', phase: 'P06', playable: false },
+  { id: 'time-attack', icon: '⏱️', titleKey: 'basketball.mode.timeAttack', descKey: 'basketball.mode.timeAttackDesc', phase: 'P06', playable: false },
+  { id: 'endless', icon: '♾️', titleKey: 'basketball.mode.endless', descKey: 'basketball.mode.endlessDesc', phase: 'P06', playable: true }
 ] as const
 
 export function BasketballPage() {
@@ -20,7 +22,13 @@ export function BasketballPage() {
 
       <h2 className="card-title">{t('basketball.modes')}</h2>
       {MODES.map((mode) => (
-        <div className="tile" key={mode.id} data-testid={`mode-${mode.id}`}>
+        <div
+          className={`tile ${mode.playable ? 'tile-active' : ''}`}
+          key={mode.id}
+          data-testid={`mode-${mode.id}`}
+          role={mode.playable ? 'button' : undefined}
+          onClick={mode.playable ? () => navigate(`/basketball/play/${mode.id}`) : undefined}
+        >
           <span className="tile-icon" aria-hidden>
             {mode.icon}
           </span>
@@ -30,7 +38,9 @@ export function BasketballPage() {
               {t(mode.descKey) === mode.descKey ? '' : t(mode.descKey)}
             </div>
           </span>
-          <span className="chip">{t('common.inPhase', { phase: mode.phase })}</span>
+          <span className={`chip ${mode.playable ? 'chip-good' : ''}`}>
+            {mode.playable ? t('basketball.play') : t('common.inPhase', { phase: mode.phase })}
+          </span>
         </div>
       ))}
 
@@ -52,28 +62,67 @@ export function LevelSelectPage({ mode }: { mode: string }) {
 
 export function GameplayPage({ mode, levelParam }: { mode: string; levelParam?: string }) {
   const { t } = useI18n()
-  void levelParam
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [stats, setStats] = useState({ score: 0, shots: 0, made: 0 })
+  const playable = mode === 'endless'
+
+  useEffect(() => {
+    if (!playable) return
+    let cancelled = false
+    let instance: { destroy: () => Promise<void> | void } | null = null
+    void import('../../games/basketball/BasketballGame').then(
+      ({ createBasketballInstance }) => {
+        if (cancelled || !hostRef.current) return
+        instance = createBasketballInstance(
+          {
+            mode,
+            level: levelParam ? Number(levelParam) : null,
+            container: hostRef.current
+          },
+          {
+            swish: t('gameplay.outcome.swish'),
+            made: t('gameplay.outcome.made'),
+            miss: t('gameplay.outcome.miss')
+          },
+          { onStats: setStats }
+        )
+      }
+    )
+    return () => {
+      cancelled = true
+      void instance?.destroy()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playable, mode, levelParam])
+
+  if (!playable) {
+    return (
+      <>
+        <h1 className="page-title">
+          {t('basketball.title')} — {mode}
+        </h1>
+        <p className="section-note">{t('basketball.statusNote')}</p>
+      </>
+    )
+  }
+
   return (
     <>
-      <h1 className="page-title">
-        {t('basketball.title')} — {mode}
-      </h1>
-      <p className="section-note">{t('basketball.statusNote')}</p>
-      <div
-        data-testid="game-host"
-        style={{
-          aspectRatio: '9 / 14',
-          borderRadius: 'var(--radius-l)',
-          background: 'var(--bg-subtle)',
-          border: '1px dashed var(--line)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--text-3)'
-        }}
-      >
-        Phaser 4 · P04
+      <div className="game-host" data-testid="game-host">
+        <div className="game-hud" data-testid="game-hud">
+          <span className="game-hud-item">
+            {t('gameplay.hud.score')} <b data-testid="hud-score">{stats.score}</b>
+          </span>
+          <span className="game-hud-item">
+            {t('gameplay.hud.shots')} <b data-testid="hud-shots">{stats.shots}</b>
+          </span>
+          <span className="game-hud-item">
+            {t('gameplay.hud.made')} <b data-testid="hud-made">{stats.made}</b>
+          </span>
+        </div>
+        <div ref={hostRef} className="game-canvas-host" />
       </div>
+      <p className="section-note">{t('gameplay.hint')}</p>
     </>
   )
 }

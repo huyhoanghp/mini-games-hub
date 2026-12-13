@@ -272,6 +272,10 @@ body {
   cursor: default;
 }
 
+.tile-active:active {
+  transform: scale(0.98);
+}
+
 .tile-icon {
   font-size: 34px;
   flex: none;
@@ -514,4 +518,48 @@ body {
   min-height: 44px;
   cursor: pointer;
   margin-right: calc(-1 * var(--space-2));
+}
+
+.game-host {
+  position: relative;
+  aspect-ratio: 9 / 13;
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #101a33;
+}
+
+.game-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.game-canvas-host canvas {
+  display: block;
+  touch-action: none;
+}
+
+.game-hud {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.game-hud-item {
+  background: rgba(11, 16, 32, 0.72);
+  color: #e2e8f0;
+  border-radius: var(--radius-m);
+  padding: 4px 10px;
+  font-size: var(--fs-1);
+  white-space: nowrap;
+}
+
+.game-hud-item b {
+  color: #fde047;
 }

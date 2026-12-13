@@ -23,8 +23,9 @@
 | P01 | Project Audit & Architecture | ACCEPTED (LOG #002) | Kế hoạch 10 phase + kiến trúc được duyệt |
 | P02 | App Foundation & PWA | ACCEPTED (LOG #004 fix + nghiệm thu) | Deploy #1–#2 live; unit 14/14 + E2E 15/15 |
 | P02.1 | Fix pull-to-refresh (phản hồi ND) | ACCEPTED (LOG #004) | overscroll-behavior none — E2E 15/15 |
-| P03 | Shared Game Platform | TESTING (LOG #005 — chờ nghiệm thu) | Deploy #3 live; unit 31/31 + E2E 12/12 |
-| P03.1 | Thông báo cập nhật phiên bản mới (phản hồi ND) | TESTING (LOG #006 — chờ ND kiểm tra) | Deploy #4 live; E2E 14/14 + regression 15/15 |
+| P03 | Shared Game Platform | ACCEPTED (LOG #007) | Deploy #3–#4 live; unit 31/31 + E2E 14/14 |
+| P03.1 | Thông báo cập nhật phiên bản mới (phản hồi ND) | ACCEPTED (LOG #007) | Deploy #4 live; banner Cập nhật ngay hoạt động |
+| P04 | Basketball core (physics + hoop + Test Lab) | IN PROGRESS (LOG #007) | Trọng tâm lỗi #1/#4 của ND |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -204,6 +205,18 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 3. Từ phiên bản này trở đi: mỗi lần có bản mới, banner "Phiên bản mới đã sẵn sàng! [Cập nhật ngay]" sẽ tự hiện ngay trong app → ND bấm 1 cái là xong, không cần tắt/mở lại.
 
 **Trạng thái:** REPORTED — chờ ND kiểm tra trên điện thoại (2 bước chuyển tiếp một lần ở trên), sau đó nghiệm thu P03 + P03.1 → duyệt P04.
+
+### LOG #007 — 2026-12-13
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Approval
+
+**Nội dung ND:** "Duyệt và tiếp tục thực hiện pha tiếp" — nghiệm thu P03 + P03.1 (đã xác nhận cơ chế thông báo cập nhật), triển khai P04.
+
+**Xử lý của Agent:** Bắt đầu **P04 — Basketball core**: physics thuần TS (fixed timestep), hoop detection state machine, SwipeInput, trajectory preview (cùng integrator), Phaser 4 scene + React bridge, sân 2.5D cơ bản, Gameplay Test Lab v1 (headless sim + bất biến + E2E CDP swipe thật).
+
+**Trạng thái:** IN PROGRESS.
 
 ## 5. Báo cáo thực hiện theo Phase
 
