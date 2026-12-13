@@ -21,7 +21,9 @@
 | Phase | Hạng mục | Trạng thái | Kết quả |
 |---|---|---|---|
 | P01 | Project Audit & Architecture | ACCEPTED (LOG #002) | Kế hoạch 10 phase + kiến trúc được duyệt |
-| P02 | App Foundation & PWA | TESTING (LOG #003 — chờ nghiệm thu) | Deploy #1 live; unit 14/14 + E2E 14/14 PASS |
+| P02 | App Foundation & PWA | ACCEPTED (LOG #004 fix + nghiệm thu) | Deploy #1–#2 live; unit 14/14 + E2E 15/15 |
+| P02.1 | Fix pull-to-refresh (phản hồi ND) | ACCEPTED (LOG #004) | overscroll-behavior none — E2E 15/15 |
+| P03 | Shared Game Platform | TESTING (LOG #005 — chờ nghiệm thu) | Deploy #3 live; unit 31/31 + E2E 12/12 |
 | P03 | Shared Game Platform | NOT STARTED | — |
 | P04 | Basketball Core Gameplay (+ Gameplay Test Lab) | NOT STARTED | — |
 | P05 | Physics & Scoring (hardening + lab mở rộng) | NOT STARTED | — |
@@ -140,6 +142,39 @@ Mức độ tính năng: CODED → RUNNING → TESTED → ACCEPTED (không báo 
 
 **Trạng thái:** IMPLEMENTED — chờ ND xác nhận trên máy thật + nghiệm thu P02.
 
+### LOG #005 — 2026-12-13
+
+**Người gửi:** ND → Agent
+
+**Loại tương tác:** Approval (P02) + Report (P03)
+
+**Nội dung ND:** "Duyệt triển khai tiếp" — nghiệm thu P02 (bao gồm fix pull-to-refresh LOG #004), triển khai P03.
+
+**Xử lý của Agent — P03 Shared Game Platform (v0.3.0, deploy #3):**
+
+| Module | Nội dung |
+|---|---|
+| `platform/events.ts` | PlatformEventBus typed: `game:started/ended`, `stats:updated`, `wallet:changed`, `achievement:unlocked`, `progress:updated` |
+| `platform/session.ts` | **Vòng đời lượt chơi** — điểm tích hợp MỌI game gọi: `startGameSession(gameId, mode)` → `endGameSession(sessionId, result)`: cộng coins (idempotent `sess:{id}:coins`), bumpStats (7 metric), XP/level-up, campaign stars→progress + mở màn kế, auto evaluate achievements, meta guard chống cộng dồn |
+| `platform/achievements/engine.ts` | Engine 10 thành tích: metric từ player.stats + sum wallet; unlock 1 lần + thưởng xu idempotent (`ach:{id}`); toast qua bus khi unlock |
+| `platform/progress.ts` | save/load/merge (starsMax/scoreMax), campaign `highestUnlocked` |
+| `platform/inventory.ts` | isOwned/grantItem (P08 dùng) |
+| `platform/debugBridge.ts` | `window.__mgh` — bridge kiểm thử: session/wallet/achievements/progress (ADR-011 — cho E2E + Gameplay Test Lab gọi cùng code path game thật) |
+| `games/types.ts` | GameModule interface (createInstance/destroy) — hợp đồng cho P04+ |
+| UI | AppShell boot → initPlatform (boot evaluate + toast achievement); PlayerStats mở rộng swishes/campaignStars/perfectLevels |
+
+**Kiểm thử:**
+- Unit **31/31 PASS**: WALLET-01..05 (idempotent refId, INSUFFICIENT, INVALID_AMOUNT) · ACH-01..04 (unlock+thưởng 1 lần, metric coinsEarned) · PROG-01..03 (round-trip, starsMax) · SESS-01..05 (stats+coins+xp tích hợp, idempotent replay, campaign stars + mở màn, level-up 250xp→Lv2)
+- E2E **12/12 PASS trên LIVE** (P3-01..12): bridge → session end → Home coins 90 + Lv2 · Rewards 4 giao dịch · Achievements 3 unlocked · Profile stats · **idempotency replay** · persist sau reload · progress round-trip · games 02–07 vẫn coming-soon · 0 console error
+- Regression P02: **15/15 PASS**
+- Lint 0 error · tsc + build sạch
+
+**Deploy #3:** run 49091136736 ✓ — E2E live P03 12/12 + P02 15/15.
+
+**Ý nghĩa với lỗi #3 của ND:** tính liên kết đã có bằng chứng — 1 lượt chơi cập nhật ĐỒNG THỜI wallet + thành tích + stats + progress + XP/level, hiển thị đúng trên 4 trang, bền sau reload, không cộng dồn khi replay.
+
+**Trạng thái:** REPORTED — chờ ND nghiệm thu P03 → duyệt P04 (Basketball core + Gameplay Test Lab).
+
 ## 5. Báo cáo thực hiện theo Phase
 
 ### P01 — PROJECT AUDIT & ARCHITECTURE (đang thực hiện)
@@ -242,15 +277,34 @@ docs/               8 file bàn giao theo Master Prompt §13
 
 **Kết luận:** P02 hoàn thành kỹ thuật + triển khai. **Trạng thái nghiệm thu: TESTING — chờ ND.**
 
+### P03 — SHARED GAME PLATFORM (hoàn thành kỹ thuật — chờ nghiệm thu)
+
+**Mục tiêu:** Hệ dùng chung liên kết 7 games: PlatformEventBus, vòng đời lượt chơi (session), wallet engine, achievements engine, progress, inventory, GameModule interface — "một lượt chơi cập nhật mọi thứ".
+
+**Công việc đã thực hiện:**
+- `platform/events.ts` — PlatformEventBus typed (5 event type); handler lỗi được bắt, không làm sập game.
+- `platform/session.ts` — vòng đời lượt chơi (điểm tích hợp duy nhất mọi game gọi): `startGameSession` → sessionId; `endGameSession`: cộng coins game (idempotent `sess:{id}:coins`), bumpStats 7 metric, XP/level-up, campaign stars merge + mở màn kế (`highestUnlocked`), auto evaluate achievements; meta guard `sess:{id}:done` chống cộng dồn khi replay.
+- `platform/achievements/engine.ts` — evaluate 10 thành tích từ metrics (stats + sum walletTx); unlock 1 lần; thưởng xu idempotent (`ach:{id}`); emit `achievement:unlocked` → toast.
+- `platform/progress.ts` — save/load/merge (starsMax, scoreMax) cho slot bất kỳ (campaign/level:N/endless).
+- `platform/inventory.ts` — isOwned/grantItem (chuẩn bị P08 shop).
+- `games/types.ts` — GameModule interface (createInstance/destroy) — hợp đồng Phaser P04+.
+- `platform/debugBridge.ts` — `window.__mgh` (ADR-011): session/wallet/achievements/progress — E2E + Gameplay Test Lab chạy CÙNG code path game thật (không fake).
+- `platform/init.ts` + AppShell: boot evaluate + toast achievement qua useToast.
+- `db/types.ts`: PlayerStats +swishes/campaignStars/perfectLevels; `db.ts`: `export let db` + `setDbForTests` (ESM live binding cho unit test).
+
+**Lỗi phát hiện & đã sửa (bắt bởi test/tsc):** import path sai trong `achievements/engine(.test).ts` (`../db/db` → `../../db/db` — module không tìm thấy); generic handler của bus gây TS2339 → đơn giản hóa handler nhận union + narrow; SettingsPage reset stats thiếu 3 field mới (TS2322); debugBridge shorthand sai tên (TS18004/2552); test E2E tự dùng sai sessionId replay (P3-08) + reload nhầm route (P3-09) — sửa test, không phải code.
+
+**Kết quả kiểm thử:** Xem §7. Unit 31/31 PASS · E2E P03 12/12 PASS trên LIVE · regression P02 15/15 PASS.
+
+**Kết luận:** P03 hoàn thành kỹ thuật + triển khai. **Trạng thái nghiệm thu: TESTING — chờ ND.** Việc kế tiếp: P04 Basketball core + Gameplay Test Lab.
+
 ## 6. Nhật ký quyết định kỹ thuật (ADR)
 
 *(Ghi khi triển khai — dự kiến ADR-001 stack, ADR-002 physics thuần TS độc lập, ADR-003 hoop state machine, ADR-004 fixed timestep + determinism, ADR-005 projection 2.5D, ADR-006 swipe→launch mapping, ADR-007 React↔Phaser bridge, ADR-008 Dexie schema + DataBackend, ADR-009 registry games 02–07, ADR-010 PWA autoUpdate.)*
 
 ## 7. Báo cáo kiểm thử
 
-### UNIT TEST (vitest + fake-indexeddb) — 2026-12-13 — 14/14 PASS
-
-| Test ID | Nội dung | Kết quả | Bằng chứng |
+### UNIT TEST — nền tảng (vitest + fake-indexeddb) — 2026-12-13 — 14/14 PASS| Test ID | Nội dung | Kết quả | Bằng chứng |
 |---|---|---|---|
 | DB-TEST-01 | DB v1 mở với đủ 8 bảng | PASS | `npm test` exit 0 |
 | DB-TEST-02 | Seed: player + settings + skin-classic + schemaVersion | PASS | player.level=1, coins=0 |
@@ -267,7 +321,7 @@ docs/               8 file bàn giao theo Master Prompt §13
 | MIG-TEST-02 | Migration lỗi → rollback + dữ liệu nguyên vẹn | PASS | version về 1, name giữ nguyên |
 | MIG-TEST-03 | Nhiều migration chạy đúng thứ tự | PASS | v2 rồi v3, meta m2+m3 |
 
-### E2E P02 (Playwright Chromium, 390×844, chạy trên BẢN LIVE) — 2026-12-13 — 14/14 PASS
+### E2E P02 (Playwright Chromium, 390×844, chạy trên BẢN LIVE) — 2026-12-13 — 15/15 PASS
 
 | Test ID | Nội dung | Kết quả | Bằng chứng |
 |---|---|---|---|
@@ -285,9 +339,53 @@ docs/               8 file bàn giao theo Master Prompt §13
 | P2-12 | IndexedDB tạo (Dexie v1 = internal 10) | PASS | version=10 |
 | P2-13 | Manifest hợp lệ (4 icons, standalone) | PASS | JSON manifest |
 | P2-14 | Offline: app render từ SW cache | PASS | setOffline → nav=5 |
-| P2-15 | 0 console error | PASS | listener rỗng |
+| P2-15 | overscroll-behavior none (chặn pull-to-refresh) | PASS | computedStyle = none |
+| P2-16 | 0 console error | PASS | listener rỗng |
 
 Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc live).
+
+### UNIT TEST — P03 platform (vitest + fake-indexeddb) — 2026-12-13 — 17/17 PASS (tổng 31/31)
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| WALLET-01 | earnCoins idempotent theo refId | PASS | 2 lần +10 → tx id `earn:r1` duy nhất |
+| WALLET-02 | spendCoins đủ số dư | PASS | 45-30=15 |
+| WALLET-03 | spendCoins thiếu tiền → WalletError INSUFFICIENT_FUNDS | PASS | reject đúng class |
+| WALLET-04 | earnCoins INVALID_AMOUNT (0/NaN/Infinity) | PASS | 3 case throw |
+| WALLET-05 | getBalance khớp tổng earn-spend | PASS | 100-30=70 |
+| ACH-01 | Unlock lần đầu + thưởng xu 1 lần (10+15) | PASS | coins=25, 2 unlock |
+| ACH-02 | Re-evaluate không cộng thưởng lại | PASS | coins giữ 25 |
+| ACH-03 | Metric coinsEarned từ tổng walletTx earn | PASS | rich-kid tiến độ 10/500 |
+| ACH-04 | Bảng achievements chỉ lưu record unlocked | PASS | count=3 |
+| PROG-01 | saveProgress/loadProgress round-trip | PASS | stars/bestScore khớp |
+| PROG-02 | mergeProgress starsMax (không hạ sao) | PASS | stars giữ 3 |
+| PROG-03 | mergeProgress scoreMax | PASS | bestScore giữ 250 |
+| SESS-01 | endSession: stats+coins+xp tích hợp | PASS | coins 45+45=90 |
+| SESS-02 | endSession idempotent replay (coins +1 lần) | PASS | 30+45=75 |
+| SESS-03 | Campaign stars merge + mở màn kế | PASS | highestUnlocked=4 |
+| SESS-04 | Thành tích trong session thưởng đúng | PASS | balance=55 |
+| SESS-05 | XP→level-up (250xp → Lv2, dư 50) | PASS | level=2 |
+
+### E2E P03 (Playwright Chromium, 390×844, chạy trên BẢN LIVE) — 2026-12-13 — 12/12 PASS
+
+| Test ID | Nội dung | Kết quả | Bằng chứng |
+|---|---|---|---|
+| P3-01 | Debug bridge `window.__mgh` sẵn sàng | PASS | typeof endSession = function |
+| P3-02 | Trạng thái đầu: coins = 0 | PASS | coins=0 |
+| P3-03 | startSession→endSession: +45 xu, unlock 3 thành tích, level-up | PASS | ach=[first-shot,first-made,first-game], Lv2 |
+| P3-04 | Home liên kết: coins 90 + Cấp độ 2 | PASS | "Xin chào, Player 🏀" + 🪙90 |
+| P3-05 | Rewards: balance 90 + 4 giao dịch | PASS | balance=90, tx=4 |
+| P3-06 | Achievements: 3 unlocked hiển thị | PASS | chip-good=3 |
+| P3-07 | Profile stats liên kết (1 lượt/1m/12 ném/5 trúng) | PASS | [1, 1m, 12, 5] |
+| P3-08 | Idempotency replay: +6 xu đúng 1 lần | PASS | balance=96, lần 2 alreadyDone |
+| P3-09 | Persist sau reload: coins 96 + Lv2 + xp 55/400 | PASS | hero + bridge |
+| P3-10 | Progress save/load qua bridge | PASS | stars=3, bestScore=250 |
+| P3-11 | Games 02–07 vẫn coming-soon | PASS | disabled=6 |
+| P3-12 | 0 console error | PASS | listener rỗng |
+
+Script: `scripts/pw-phase3.cjs` (BASE_URL tùy chọn — local preview 4188 hoặc live). Regression: P02 suite 15/15 PASS sau thay đổi P03.
+
+**Tổng cộng: Unit 31/31 · E2E 27/27 (P02 15 + P03 12) — tất cả chạy trên production URL sau deploy #3.**
 
 ## 8. Nhật ký triển khai GitHub
 
@@ -316,12 +414,23 @@ Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc l
 | URL | HTTP 200 · bundle `index-DX2_xuH3.js` |
 | Live E2E | 15/15 PASS (thêm P2-15 overscroll none) |
 
+### Deploy #3 — 2026-12-13 (P03 — Shared Game Platform, v0.3.0)
+
+| Hạng mục | Giá trị |
+|---|---|
+| Commit | `eb0bbfd` — feat(P03): shared game platform - event bus + session lifecycle + achievement engine + progress + debug bridge - unit 31/31, E2E 12/12 |
+| Run | https://github.com/huyhoanghp/mini-games-hub/actions/runs/49091136736 — ✓ |
+| URL | HTTP 200 — https://huyhoanghp.github.io/mini-games-hub/ |
+| Live E2E | P03 12/12 PASS + regression P02 15/15 PASS |
+| Secret scan trước push | ✓ sạch |
+
 ### Bảng tổng hợp Version ↔ Phase ↔ Deploy ↔ Commit
 
 | Version | Phase | Deploy # | Ngày | Xác minh live |
 |---|---|---|---|---|
 | 0.2.0 | P02 | #1 | 2026-12-13 | E2E 14/14 + 6/6 asset 200 |
 | 0.2.1 | P02.1 (fix pull-to-refresh) | #2 | 2026-12-13 | E2E 15/15 — bundle DX2_xuH3 |
+| 0.3.0 | P03 (Shared Game Platform) | #3 | 2026-12-13 | Unit 31/31 + E2E 27/27 live — commit eb0bbfd |
 
 ## 9. Known Issues
 
@@ -329,15 +438,16 @@ Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc l
 |---|---|---|---|
 | KI-001 | TS 7.0.2 chưa tương thích typescript-eslint → dùng 5.9.x | Info | OPEN (đã có phương án) |
 | KI-002 | Nghiệm thu cảm ứng cuối cùng cần thiết bị thật của ND (mobile-first) | Medium | OPEN — cổng nghiệm thu từng phase gameplay |
+| KI-003 | 3 warning ESLint react-refresh (Toast/Confirm/i18n) — chỉ ảnh hưởng Fast Refresh dev, không ảnh hưởng production | Info | OPEN (chấp nhận) |
 
 ## 10. Working Checkpoint
 
-- **Phase hiện tại:** P02 + P02.1 XONG kỹ thuật (deploy #2 live, E2E live 15/15) — **chờ ND xác nhận fix pull-to-refresh trên máy thật + nghiệm thu**. Việc kế tiếp: P03 Shared Game Platform.
-- **Đã xong:** P01 ACCEPTED; P02 scaffold + DB/migration/backup + shell 12 trang + i18n + PWA autoUpdate + repo + CI/CD + live verify.
+- **Phase hiện tại:** P03 XONG kỹ thuật (deploy #3 live, unit 31/31 + E2E live 27/27) — **chờ ND nghiệm thu P03**. Việc kế tiếp: P04 Basketball core + Gameplay Test Lab.
+- **Đã xong:** P01 ACCEPTED; P02 ACCEPTED (v0.2.1); P03 platform dùng chung: event bus, session lifecycle, achievements engine, progress, inventory, debug bridge `__mgh`, GameModule interface.
 - **Đang làm:** không (dừng chờ nghiệm thu theo quy trình).
-- **Việc chưa làm:** P03 (wallet engine + achievements engine + progress + registry wired), P04–P10.
-- **Lỗi tồn tại:** không; 3 warning eslint react-refresh (KI-003); PWA install máy thật chờ ND (KI-002).
-- **Quyết định chờ ND:** nghiệm thu P02 → duyệt P03.
+- **Việc chưa làm:** P04 (Phaser scene + SwipeInput + physics thuần + hoop state machine + Test Lab v1), P05–P10.
+- **Lỗi tồn tại:** không; KI-001 (TS7), KI-002 (cần máy thật), KI-003 (3 warning react-refresh).
+- **Quyết định chờ ND:** nghiệm thu P03 → duyệt P04.
 
 ## 11. Lịch sử phiên bản
 
@@ -346,3 +456,4 @@ Script: `scripts/pw-phase2.cjs` (BASE_URL tùy chọn — local preview hoặc l
 | 0.1.0 | 2026-12-13 | Khởi tạo log; P01 khảo sát + kế hoạch — APPROVED |
 | 0.2.0 | 2026-12-13 | P02: foundation + PWA + deploy #1 — chờ nghiệm thu |
 | 0.2.1 | 2026-12-13 | P02.1: chặn pull-to-refresh theo phản hồi ND — deploy #2 |
+| 0.3.0 | 2026-12-13 | P03: Shared Game Platform (bus + session + achievements + progress + bridge) — deploy #3, chờ nghiệm thu |
