@@ -137,8 +137,21 @@ async function main() {
   record('P2-14', 'Offline: app vẫn render từ cache', offlineOk === 5, `nav=${offlineOk}`)
   await context.setOffline(false)
 
-  // P2-15: 0 console error
-  record('P2-15', '0 console error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
+  // P2-15: chặn pull-to-refresh (overscroll-behavior none trên html/body — cảm giác app PWA)
+  const overscroll = await page.evaluate(() => {
+    const html = getComputedStyle(document.documentElement).overscrollBehaviorY
+    const body = getComputedStyle(document.body).overscrollBehaviorY
+    return { html, body }
+  })
+  record(
+    'P2-15',
+    'Chặn pull-to-refresh (overscroll-behavior-y: none)',
+    overscroll.html === 'none' && overscroll.body === 'none',
+    JSON.stringify(overscroll)
+  )
+
+  // P2-16: 0 console error
+  record('P2-16', '0 console error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
 
   await browser.close()
 
