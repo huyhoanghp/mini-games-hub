@@ -49,7 +49,15 @@ export class MiniGamesDB extends Dexie {
           xp: 0,
           coins: 0,
           joinedAt: now,
-          stats: { gamesPlayed: 0, shotsTaken: 0, shotsMade: 0, playSeconds: 0 }
+          stats: {
+            gamesPlayed: 0,
+            shotsTaken: 0,
+            shotsMade: 0,
+            playSeconds: 0,
+            swishes: 0,
+            campaignStars: 0,
+            perfectLevels: 0
+          }
         })
         await tx.table('settings').bulkPut(
           Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }))
@@ -66,7 +74,11 @@ export class MiniGamesDB extends Dexie {
   }
 }
 
-export const db = new MiniGamesDB()
+export let db = new MiniGamesDB()
+
+export function setDbForTests(instance: MiniGamesDB): void {
+  db = instance
+}
 
 export async function openAndMigrate(): Promise<void> {
   await db.open()

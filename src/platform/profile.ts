@@ -21,11 +21,15 @@ export async function addXp(amount: number): Promise<{ leveledUp: boolean; level
 export async function bumpStats(delta: Partial<PlayerStats>): Promise<void> {
   const player = await db.players.get(LOCAL_PLAYER_ID)
   if (!player) return
+  const cur = player.stats
   const stats: PlayerStats = {
-    gamesPlayed: player.stats.gamesPlayed + (delta.gamesPlayed ?? 0),
-    shotsTaken: player.stats.shotsTaken + (delta.shotsTaken ?? 0),
-    shotsMade: player.stats.shotsMade + (delta.shotsMade ?? 0),
-    playSeconds: player.stats.playSeconds + (delta.playSeconds ?? 0)
+    gamesPlayed: (cur.gamesPlayed ?? 0) + (delta.gamesPlayed ?? 0),
+    shotsTaken: (cur.shotsTaken ?? 0) + (delta.shotsTaken ?? 0),
+    shotsMade: (cur.shotsMade ?? 0) + (delta.shotsMade ?? 0),
+    playSeconds: (cur.playSeconds ?? 0) + (delta.playSeconds ?? 0),
+    swishes: (cur.swishes ?? 0) + (delta.swishes ?? 0),
+    campaignStars: (cur.campaignStars ?? 0) + (delta.campaignStars ?? 0),
+    perfectLevels: (cur.perfectLevels ?? 0) + (delta.perfectLevels ?? 0)
   }
   await db.players.update(LOCAL_PLAYER_ID, { stats })
 }

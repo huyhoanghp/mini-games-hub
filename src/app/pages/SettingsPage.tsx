@@ -196,7 +196,15 @@ export function SettingsPage() {
               coins: 0,
               xp: 0,
               level: 1,
-              stats: { gamesPlayed: 0, shotsTaken: 0, shotsMade: 0, playSeconds: 0 }
+              stats: {
+                gamesPlayed: 0,
+                shotsTaken: 0,
+                shotsMade: 0,
+                playSeconds: 0,
+                swishes: 0,
+                campaignStars: 0,
+                perfectLevels: 0
+              }
             })
             toast(t('settings.resetDone'))
           }}

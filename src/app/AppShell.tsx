@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { I18nProvider, useI18n } from '../i18n'
 import { ToastProvider } from './components/Toast'
 import { ConfirmProvider } from './components/Confirm'
@@ -7,6 +8,9 @@ import { openAndMigrate, db } from '../db/db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { AppTheme } from '../db/types'
 import { navigate, useHashRoute } from './router'
+import { useToast } from './components/Toast'
+import { initPlatform, setPlatformToastHandler } from '../platform/init'
+import { installDebugBridge } from '../platform/debugBridge'
 import {
   HomePage,
   GamesPage,
@@ -120,20 +124,34 @@ function Shell() {
   )
 }
 
-export function AppShell() {
+function Boot({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
+  const { toast } = useToast()
   useEffect(() => {
     openAndMigrate()
-      .then(() => setReady(true))
+      .then(() => {
+        setPlatformToastHandler(toast)
+        initPlatform()
+        installDebugBridge()
+        setReady(true)
+      })
       .catch((err) => {
         console.error('DB init failed', err)
         setReady(true)
       })
-  }, [])
+  }, [toast])
+  return <>{ready ? children : <Splash />}</>
+}
+
+export function AppShell() {
   return (
     <I18nProvider>
       <ToastProvider>
-        <ConfirmProvider>{ready ? <Shell /> : <Splash />}</ConfirmProvider>
+        <ConfirmProvider>
+          <Boot>
+            <Shell />
+          </Boot>
+        </ConfirmProvider>
       </ToastProvider>
     </I18nProvider>
   )

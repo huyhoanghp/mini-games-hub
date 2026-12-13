@@ -3,6 +3,9 @@ export interface PlayerStats {
   shotsTaken: number
   shotsMade: number
   playSeconds: number
+  swishes: number
+  campaignStars: number
+  perfectLevels: number
 }
 
 export interface Player {

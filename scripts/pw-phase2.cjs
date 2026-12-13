@@ -1,4 +1,3 @@
-/* eslint-env node */
 const { chromium } = require('playwright')
 
 const BASE = process.env.BASE_URL || 'http://localhost:4173/mini-games-hub/'
